@@ -81,13 +81,14 @@ git push -u origin main
 
 ### 2. انشر الموقع
 
-**Cloudflare Pages (المقترح):**
+**Cloudflare (المقترح):**
 
-1. من لوحة [dash.cloudflare.com](https://dash.cloudflare.com) افتح Workers & Pages، ثم أنشئ مشروع Pages.
-2. اختر الربط مع Git، وحدد مستودع `receiver-hub`.
-3. Framework preset: `None` أو `React (Vite)`. وBuild command: `npm run build`. وBuild output directory: `dist`.
-4. في Environment variables أضف `NODE_VERSION` بقيمة `22`.
-5. اضغط Save and Deploy. الرابط يكون بشكل `https://receiver-hub.pages.dev`.
+1. من لوحة [dash.cloudflare.com](https://dash.cloudflare.com) افتح Compute ← Workers & Pages، ثم **Create application**.
+2. اختر **From Git repository** ← **Connect GitHub**، واسمح بالوصول إلى `receiver-hub` فقط، ثم اختره.
+3. Project name: `receiver-hub`، وهو نفس الاسم في `wrangler.jsonc`.
+4. Build command: `npm run build`. وDeploy command: `npx wrangler deploy`.
+5. في متغيرات البناء أضف `NODE_VERSION` بقيمة `22`.
+6. اضغط Deploy. ينتهي الرابط بـ `workers.dev`.
 
 **أو Vercel:** من [vercel.com/new](https://vercel.com/new) استورد المستودع. يتعرف على Vite وحده، ثم اضغط Deploy.
 
@@ -124,7 +125,7 @@ git push -u origin main
 2. من SQL Editor الصق محتوى `supabase/migrations/0001_init.sql`، ثم Run.
 3. من Authentication ← URL Configuration ضع رابط موقعك في Site URL.
 4. من إعدادات API انسخ رابط المشروع والمفتاح من نوع publishable.
-5. في Cloudflare أو Vercel أضف `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY`، ثم أعد النشر.
+5. في متغيرات البناء (Build variables) في Cloudflare أو Vercel أضف `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY`، ثم أعد النشر.
 
 المشروع المجاني يتوقف مؤقتًا إذا بقي أسبوعًا تقريبًا بلا استخدام، ويُعاد من لوحة Supabase.
 

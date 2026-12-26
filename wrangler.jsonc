@@ -1,0 +1,7 @@
+{
+  // نشر الموقع الثابت على Cloudflare. الاسم يجب أن يطابق اسم المشروع في لوحة Cloudflare.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "receiver-hub",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}
