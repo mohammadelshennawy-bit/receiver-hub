@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { parseBinary } from '../src/core/binary/engine';
+import { canDownload, runSafetyGate } from '../src/core/export/safety';
+import type { ExportContext } from '../src/core/export/types';
+import { BUILTIN_DEVICES, parseProfileJson } from '../src/profiles/registry';
+import { ADAPTER_IDS } from '../src/core/export/adapters';
+import { CRC_PROFILE, DB15, handmadeDb15 } from './helpers';
+
+const dev = (id: string) => BUILTIN_DEVICES.find((d) => d.id === id)!;
+const ID = { chipset: '1506T', flashMB: 4, hardwareId: 'HW-1' };
+const ctx = (over: Partial<ExportContext> = {}): ExportContext => {
+  const bytes = handmadeDb15();
+  return { db: parseBinary(DB15, bytes).db, device: dev('truman-tm-iwatch'), target: ID, origin: ID, reference: { name: 'db.bin', bytes, profile: DB15 }, ...over };
+};
+const sev = (c: ExportContext, id: string) => runSafetyGate(c).checks.find((x) => x.id === id)?.severity;
+
+describe('بوابة الأمان', () => {
+  it('جهاز مطابق: تحذيرات فقط، ولا تنزيل دون إقرار', () => {
+    const g = runSafetyGate(ctx());
+    expect(g.level).toBe('warn'); // HEVC + لم يُختبر على جهاز
+    expect(sev(ctx(), 'roundtrip')).toBe('pass');
+    expect(canDownload(g, false, '', 'TM-iWatch')).toBe(false);
+    expect(canDownload(g, true, '', 'TM-iWatch')).toBe(true);
+  });
+  it.each([
+    ['chipset', { chipset: '1506F' }], ['flash', { flashMB: 8 }], ['hwid', { hardwareId: 'HW-2' }],
+  ])('اختلاف %s يتطلب كتابة اسم الموديل', (id, diff) => {
+    const c = ctx({ origin: { ...ID, ...diff } });
+    expect(sev(c, id)).toBe('confirm');
+    const g = runSafetyGate(c);
+    expect(canDownload(g, true, '', 'TM-iWatch')).toBe(false);
+    expect(canDownload(g, true, 'tm-iwatch', 'TM-iWatch')).toBe(true);
+  });
+  it('يمنع نهائيًا بلا مرجع، وبصيغة غير مقبولة، وبمعالج غير محدد', () => {
+    for (const c of [ctx({ reference: null }), ctx({ target: { ...ID, chipset: '' } }), ctx({ reference: { name: 'x', bytes: new Uint8Array(64), profile: CRC_PROFILE } }), ctx({ reference: { name: 'x', bytes: new Uint8Array(64), profile: DB15 } })]) {
+      const g = runSafetyGate(c);
+      expect(g.level).toBe('block');
+      expect(g.result).toBeNull();
+      expect(canDownload(g, true, 'TM-iWatch', 'TM-iWatch')).toBe(false);
+    }
+  });
+  it('يمنع تجاوز سعة الجهاز', () => {
+    const c = ctx();
+    c.db = { ...c.db, channels: Array.from({ length: 6000 }, () => c.db.channels[0]) };
+    expect(sev(c, 'limit')).toBe('block');
+  });
+  it('2507L يقبل HEVC بلا تحذير و1506 يحذّر', () => {
+    expect(sev(ctx(), 'hevc')).toBe('warn');
+    const id = { chipset: '2507L', flashMB: 8, hardwareId: 'A' };
+    expect(sev(ctx({ device: dev('sunplus-2507l'), target: id, origin: id }), 'hevc')).toBeUndefined();
+  });
+  it('ملف HSP V3 لجهاز HSP V2 يتطلب تأكيدًا', () => {
+    const c = ctx({ device: dev('foetec-hsp-v2') });
+    expect(sev(c, 'hsp')).toBe('pass');
+    c.reference!.name = 'Vanilla_HSP_V3.bin';
+    expect(sev(c, 'hsp')).toBe('confirm');
+  });
+  it('يصرّح بما لن يُكتب وبالأسماء المختصرة', () => {
+    const c = ctx();
+    c.db.channels[0] = { ...c.db.channels[0], lock: true, name: 'م'.repeat(50) };
+    expect(sev(c, 'fields')).toBe('warn');
+    expect(sev(c, 'names')).toBe('warn');
+    expect(sev(c, 'verify')).toBe('pass');
+  });
+});
+
+describe('ملفات التعريف', () => {
+  it('كل الأجهزة المدمجة تشير إلى محولات وصيغ مسجلة', () => {
+    expect(BUILTIN_DEVICES.length).toBeGreaterThanOrEqual(5);
+    for (const d of BUILTIN_DEVICES) expect(ADAPTER_IDS).toContain(d.adapter.id);
+  });
+  it('تعيد أخطاء واضحة لملف تعريف ناقص', () => {
+    const r = parseProfileJson('{"id":"Bad Id","manufacturer":"Nova"}');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.join()).toMatch(/model/);
+  });
+});

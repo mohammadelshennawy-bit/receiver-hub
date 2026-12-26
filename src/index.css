@@ -1,0 +1,61 @@
+@import 'tailwindcss';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-500.css';
+@import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+
+:root {
+  color-scheme: light dark;
+  --c-ground: light-dark(#eef2f2, #0d1415);
+  --c-surface: light-dark(#ffffff, #152021);
+  --c-sunken: light-dark(#f5f8f8, #101a1b);
+  --c-line: light-dark(#d5dedf, #2a3a3c);
+  --c-ink: light-dark(#11201f, #e8f0ef);
+  --c-muted: light-dark(#516361, #9db0ae);
+  --c-petrol: light-dark(#0b4a4f, #0a3236);
+  --c-petrol-ink: light-dark(#0b5c62, #7fd0d3);
+  --c-petrol-soft: light-dark(#dcecec, #17383b);
+  --c-coral: light-dark(#c8421f, #ff8562);
+  --c-coral-fill: #c8421f;
+  --c-good: light-dark(#1c6b3f, #74cf98);
+  --c-good-soft: light-dark(#ddf0e4, #16331f);
+  --c-warn: light-dark(#805300, #f0bd5c);
+  --c-warn-soft: light-dark(#fbeecd, #3a2c0d);
+  --c-bad: light-dark(#a92323, #ff9b93);
+  --c-bad-soft: light-dark(#fbe1df, #44191a);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+@theme inline {
+  --font-sans: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+  --color-ground: var(--c-ground); --color-surface: var(--c-surface); --color-sunken: var(--c-sunken);
+  --color-line: var(--c-line); --color-ink: var(--c-ink); --color-muted: var(--c-muted);
+  --color-petrol: var(--c-petrol); --color-petrol-ink: var(--c-petrol-ink); --color-petrol-soft: var(--c-petrol-soft);
+  --color-coral: var(--c-coral); --color-coral-fill: var(--c-coral-fill);
+  --color-good: var(--c-good); --color-good-soft: var(--c-good-soft);
+  --color-warn: var(--c-warn); --color-warn-soft: var(--c-warn-soft);
+  --color-bad: var(--c-bad); --color-bad-soft: var(--c-bad-soft);
+}
+
+@layer base {
+  body { background: var(--c-ground); color: var(--c-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.6; }
+  * { border-color: var(--c-line); }
+  button, select, summary, label:has(input) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  input, select, textarea { font: inherit; }
+  :focus-visible { outline: 2px solid var(--c-petrol-ink); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; }
+}
+@layer components {
+  .field { @apply w-full min-w-0 rounded-md border border-line bg-surface px-2.5 py-1.5 text-ink placeholder:text-muted; }
+  .th { @apply px-3 py-2 text-start text-[13px] font-medium text-muted whitespace-nowrap; }
+  .td { @apply px-3 py-2.5 align-top; }
+}
+@media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -1,0 +1,34 @@
+{
+  "id": "fortec-777-plus",
+  "priority": 3,
+  "manufacturer": "Fortec",
+  "model": "777 PLUS",
+  "aliases": ["Fortec Star 777 Plus", "777PLUS", "777 PLUS Mini HD", "فورتك 777 بلس", "فورتيك 777 بلس", "HSP06TV1S4"],
+  "matchTerms": ["fortec", "فورتك", "فورتيك", "777 plus", "777 بلس", "hsp06tv"],
+  "variants": [
+    { "chipset": "1506TV", "flashMB": 4, "note": "مستنتج من رمز الهاردوير HSP06TV1S4 (06TV = 1506TV، S4 = 4MB)، وغير مؤكد من الشركة" }
+  ],
+  "hardwareIds": ["HSP06TV1S4"],
+  "knownUnits": [
+    { "hardwareId": "HSP06TV1S4", "software": "201 5370", "firmware": "777 PLUS", "buildDate": "2019-05-17 19:43:45", "source": "صورة شاشة «الإصدار» من جهاز المالك" }
+  ],
+  "softwareFamilies": [],
+  "channelExtensions": [".bin"],
+  "hevc": false,
+  "adapter": {
+    "id": "sunplus-1506",
+    "status": "needs-template",
+    "binaryProfiles": ["sunplus-db15"],
+    "note": "الحقن داخل db.bin المستخرج من جهازك. لم يُختبر بعد على جهاز فعلي."
+  },
+  "safety": { "maxChannels": 5980, "maxTransponders": 2500 },
+  "notes": [
+    "البوردة HSP06TV1S4 مستخدمة في ماركات أخرى، لذلك تطابق رقم الهاردوير وحده لا يكفي: راجع أيضًا S/W وF/W.",
+    "أبلغ مستخدمون لأجهزة بهذه البوردة أن ملف قنوات غير متوافق يُظهر 20 قناة فقط بعد التحميل. إن حدث ذلك أعد تحميل نسختك الأصلية.",
+    "لم يتأكد هل قائمة هذا الجهاز من نوع HSP V1 أم HSP V2، والملفان غير متبادلين."
+  ],
+  "sources": [
+    "https://masrawysat.com/vb/showthread.php?t=3235712",
+    "https://ameersat.com/vb/showthread.php?t=15405"
+  ]
+}

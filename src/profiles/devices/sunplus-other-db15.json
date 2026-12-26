@@ -1,0 +1,18 @@
+{
+  "id": "sunplus-other-db15",
+  "priority": 90,
+  "manufacturer": "Sunplus",
+  "model": "db15 Generic",
+  "aliases": [],
+  "matchTerms": ["1506", "1507", "1512", "hsp v1", "daky", "daki", "داكي", "داكى", "vanilla", "فانيلا"],
+  "variants": [],
+  "channelExtensions": [".bin"],
+  "adapter": {
+    "id": "template-injection",
+    "status": "experimental",
+    "binaryProfiles": ["sunplus-db15"],
+    "note": "لأي جهاز ينتج ملف db.bin بترويسة db15 وليس له ملف تعريف خاص بعد."
+  },
+  "safety": {},
+  "notes": ["أضف ملف تعريف مستقلًا للجهاز (Nova، Senator، Tiger...) من صفحة «ملفات التعريف» بعد معرفة معالجه."]
+}

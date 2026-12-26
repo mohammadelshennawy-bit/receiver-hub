@@ -1,0 +1,32 @@
+{
+  "sources": [
+    { "id": "masrawysat-templates", "name": "مصراوي سات: أحدث ملفات القنوات", "type": "msf-templates", "url": "https://masrawysat.com/chs/templates.php", "trust": "community" },
+    { "id": "masrawysat-channels", "name": "مصراوي سات: أقسام ملفات القنوات", "type": "rss", "kind": "channels", "trust": "community",
+      "url": "https://masrawysat.com/vb/external.php?type=RSS2&forumids=460,942,500,732,928,931,650,351,333,1126" },
+    { "id": "masrawysat-software", "name": "مصراوي سات: أقسام السوفت وير", "type": "rss", "kind": "firmware", "trust": "community",
+      "url": "https://masrawysat.com/vb/external.php?type=RSS2&forumids=505,1234,711,793,710,940,1199,731,1155,927,1129,1131" },
+    { "id": "masrawysat-files", "name": "مصراوي سات: مكتبة الملفات", "type": "msf-library", "url": "https://masrawysat.com/files/", "trust": "community", "maxPages": 40,
+      "folders": [
+        { "id": 55, "kind": "firmware", "brand": "Truman" },
+        { "id": 56, "kind": "firmware", "brand": "Scope" },
+        { "id": 36, "kind": "firmware" },
+        { "id": 1731, "kind": "firmware", "depth": 1 },
+        { "id": 49, "kind": "firmware", "brand": "Senator" },
+        { "id": 24, "kind": "firmware", "brand": "Starnet" },
+        { "id": 53, "kind": "firmware", "brand": "Tiger" },
+        { "id": 54, "kind": "firmware", "brand": "Qmax" },
+        { "id": 137, "kind": "firmware", "depth": 1 },
+        { "id": 50, "kind": "firmware" },
+        { "id": 1449, "kind": "channels" },
+        { "id": 1450, "kind": "channels" },
+        { "id": 1439, "kind": "channels" },
+        { "id": 1455, "kind": "channels" },
+        { "id": 1456, "kind": "channels" },
+        { "id": 664, "kind": "channels", "brand": "Truman", "depth": 2 },
+        { "id": 1611, "kind": "tv", "depth": 1 }
+      ] },
+    { "id": "tatoufdz", "name": "Tatouf Dz", "type": "rss", "url": "https://www.tatoufdz.net/feeds/posts/default?alt=rss&max-results=100", "trust": "community" },
+    { "id": "flash-receiver", "name": "مصراوي سات: الفلاشات", "type": "rss", "url": "https://flash-receiver.masrawysat111.com/feeds/posts/default?alt=rss", "trust": "community" },
+    { "id": "masrawysat111", "name": "مدونة مصراوي سات", "type": "rss", "url": "https://www.masrawysat111.com/feeds/posts/default?alt=rss", "trust": "community" }
+  ]
+}

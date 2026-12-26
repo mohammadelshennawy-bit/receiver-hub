@@ -1,0 +1,23 @@
+name: Snapshot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 1 * *'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish data and profiles with SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="snapshot-$(date -u +%Y%m%d-%H%M)"
+          mkdir out
+          cp public/data/updates.json config/sources.json out/
+          tar -czf out/profiles.tar.gz -C src profiles
+          (cd out && sha256sum -- * > SHA256SUMS)
+          gh release create "$tag" out/* --title "$tag" --notes 'نسخة احتياطية من سجل التحديثات وملفات التعريف. لا تحتوي أي فلاشة أو سوفت.'

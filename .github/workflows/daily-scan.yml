@@ -1,0 +1,54 @@
+name: Daily scan
+on:
+  schedule:
+    # 4 صباحًا بتوقيت القاهرة: UTC+3 صيفًا وUTC+2 شتاءً. يعمل الموعد المطابق للتوقيت الحالي فقط.
+    - cron: '0 1 * * *'
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: daily-scan
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - id: gate
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          case "$(TZ=Africa/Cairo date +%z)" in +0300) want='0 1 * * *' ;; *) want='0 2 * * *' ;; esac
+          if [ -z "$SCHEDULE" ] || [ "$SCHEDULE" = "$want" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - if: steps.gate.outputs.run == 'true'
+        run: npm ci
+      - id: scan
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WATCH_CHIPSETS: ${{ vars.WATCH_CHIPSETS }}
+        run: npm run watch:updates
+      - name: Commit results
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/data
+          git diff --cached --quiet && exit 0
+          git commit -m "data: daily scan $(TZ=Africa/Cairo date +%F)"
+          git pull --rebase --autostash
+          git push
+      # تُحفظ حالة الفشل أولًا حتى تظهر في لوحة المتابعة، ثم يُعلن فشل التشغيل
+      - if: steps.scan.outcome == 'failure'
+        run: exit 1

@@ -1,0 +1,35 @@
+{
+  "id": "truman-tm-iwatch",
+  "priority": 1,
+  "manufacturer": "Truman",
+  "model": "TM-iWatch",
+  "aliases": ["TM iWatch", "TM-I WATCH", "ترومان iwatch", "ترومان اي واتش"],
+  "matchTerms": ["truman", "ترومان", "تورمان", "iwatch"],
+  "variants": [
+    { "chipset": "1506T", "flashMB": 4 },
+    { "chipset": "1506T", "flashMB": 8 },
+    { "chipset": "1506F", "flashMB": 4 },
+    { "chipset": "1506F", "flashMB": 8 },
+    { "chipset": "1506TV", "flashMB": 4 },
+    { "chipset": "1506TV", "flashMB": 8 },
+    { "chipset": "1506HV", "flashMB": 4, "note": "نسخة متداولة في المنتديات باسم 1506HV_512M_4M" }
+  ],
+  "softwareFamilies": [],
+  "channelExtensions": [".bin"],
+  "hevc": false,
+  "adapter": {
+    "id": "sunplus-1506",
+    "status": "needs-template",
+    "binaryProfiles": ["sunplus-db15"],
+    "note": "الحقن داخل ملف db.bin المستخرج من جهازك. لم يُختبر بعد على جهاز فعلي."
+  },
+  "safety": { "maxChannels": 5980, "maxTransponders": 2500 },
+  "notes": [
+    "اقرأ نسخة المعالج وحجم الفلاش من شاشة «معلومات الجهاز» قبل أي تصدير؛ الموديل نفسه بيع بأكثر من نسخة.",
+    "الحد الأقصى 5980 قناة و2500 تردد مأخوذ من قراءة فلاش 4MB لمعالج 1506F."
+  ],
+  "sources": [
+    "https://muasafat-devices.masrawysat111.com/2022/10/truman-tm-i-watch.html",
+    "https://masrawysat.com/vb/showthread.php?t=3298559"
+  ]
+}

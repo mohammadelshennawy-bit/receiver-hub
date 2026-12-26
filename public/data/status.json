@@ -1,0 +1,58 @@
+{
+ "lastRun": "2026-12-26T12:20:03.927Z",
+ "ok": false,
+ "added": 330,
+ "durationMs": 394355,
+ "sources": [
+  {
+   "id": "masrawysat-templates",
+   "name": "مصراوي سات: أحدث ملفات القنوات",
+   "ok": true,
+   "found": 221,
+   "added": 221
+  },
+  {
+   "id": "masrawysat-channels",
+   "name": "مصراوي سات: أقسام ملفات القنوات",
+   "ok": true,
+   "found": 5,
+   "added": 5
+  },
+  {
+   "id": "masrawysat-software",
+   "name": "مصراوي سات: أقسام السوفت وير",
+   "ok": true,
+   "found": 2,
+   "added": 2
+  },
+  {
+   "id": "masrawysat-files",
+   "name": "مصراوي سات: مكتبة الملفات",
+   "ok": true,
+   "found": 100,
+   "added": 100
+  },
+  {
+   "id": "tatoufdz",
+   "name": "Tatouf Dz",
+   "ok": true,
+   "found": 1,
+   "added": 0
+  },
+  {
+   "id": "flash-receiver",
+   "name": "مصراوي سات: الفلاشات",
+   "ok": false,
+   "found": 0,
+   "added": 0,
+   "error": "fetch failed: Request was cancelled."
+  },
+  {
+   "id": "masrawysat111",
+   "name": "مدونة مصراوي سات",
+   "ok": true,
+   "found": 2,
+   "added": 2
+  }
+ ]
+}

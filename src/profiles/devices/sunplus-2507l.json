@@ -1,0 +1,24 @@
+{
+  "id": "sunplus-2507l",
+  "priority": 5,
+  "manufacturer": "Sunplus",
+  "model": "2507L",
+  "aliases": ["2507L", "SPHE2507L", "2507"],
+  "matchTerms": ["2507", "2517", "multistream", "جيل الخامس"],
+  "variants": [
+    { "chipset": "2507L", "flashMB": 4 },
+    { "chipset": "2507L", "flashMB": 8 },
+    { "chipset": "2507L", "flashMB": 16 }
+  ],
+  "softwareFamilies": ["DaVinci", "Vanilla", "DK"],
+  "channelExtensions": [".bin"],
+  "hevc": true,
+  "adapter": {
+    "id": "sunplus-2507l",
+    "status": "experimental",
+    "binaryProfiles": ["sunplus-db15"],
+    "note": "يدعم نوع الفيديو HEVC (stream type 36). طول الاسم يُقرأ من ملف التعريف الثنائي: 41 بايت في db15."
+  },
+  "safety": {},
+  "notes": ["اختر حجم الفلاش ونوع الواجهة (DaVinci / Vanilla) كما يظهران في شاشة معلومات الجهاز."]
+}

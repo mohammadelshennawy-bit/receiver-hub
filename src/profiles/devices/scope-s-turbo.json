@@ -1,0 +1,21 @@
+{
+  "id": "scope-s-turbo",
+  "priority": 2,
+  "manufacturer": "Scope",
+  "model": "S-Turbo",
+  "aliases": ["S Turbo", "STurbo", "سكوب تيربو", "سكوب S-Turbo"],
+  "matchTerms": ["scope", "سكوب", "turbo", "تيربو"],
+  "variants": [],
+  "channelExtensions": [".bin", ".abs", ".sdx", ".udf"],
+  "adapter": {
+    "id": "scope-s-turbo",
+    "status": "needs-template",
+    "binaryProfiles": [],
+    "note": "المعالج وصيغة الملف غير مؤكدين. تُحدَّد الصيغة من الملف المرجعي، ويُرفض ما لا يطابق صيغة مسجلة."
+  },
+  "safety": {},
+  "notes": [
+    "سجّل رقم البوردة المطبوع على اللوحة وإصدار الفلاشة المرجعية في خانة Hardware ID.",
+    "لا توجد مصادر عامة تؤكد معالج هذا الموديل، فتُرك الحقل فارغًا بدل التخمين."
+  ]
+}
