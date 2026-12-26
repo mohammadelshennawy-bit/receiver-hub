@@ -4,7 +4,8 @@
   "manufacturer": "Sunplus",
   "model": "2507L",
   "aliases": ["2507L", "SPHE2507L", "2507"],
-  "matchTerms": ["2507", "2517", "multistream", "جيل الخامس"],
+  "matchTerms": ["2507"],
+  "relatedTerms": ["2517", "multistream", "جيل الخامس"],
   "variants": [
     { "chipset": "2507L", "flashMB": 4 },
     { "chipset": "2507L", "flashMB": 8 },

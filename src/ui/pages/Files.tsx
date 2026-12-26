@@ -49,8 +49,9 @@ export function Files() {
       if (d && (e.tv || !matchesDevice(d, e.text))) return false;
       if (group === 'tv' ? !e.tv : group === 'open' ? !supported(e) : group === 'mine' ? !local.has(e.id) : group && e.group !== group) return false;
       return !source || e.sourceId === source;
-    }).sort((a, b) => (sort === 'name' ? a.title.localeCompare(b.title, 'ar') : (b.date ?? '').slice(0, 10).localeCompare((a.date ?? '').slice(0, 10)) || Number(a.renewed) - Number(b.renewed) || Number(supported(b)) - Number(supported(a))));
+    }).sort((a, b) => (d ? Number(matchesDevice(d, a.text) === 'near') - Number(matchesDevice(d, b.text) === 'near') : 0) || (sort === 'name' ? a.title.localeCompare(b.title, 'ar') : (b.date ?? '').slice(0, 10).localeCompare((a.date ?? '').slice(0, 10)) || Number(a.renewed) - Number(b.renewed) || Number(supported(b)) - Number(supported(a))));
   }, [all, q, device, group, source, sort, devices, local]);
+  const picked = devices.find((x) => x.id === device);
   const change = <T,>(f: (v: T) => void) => (v: T) => { f(v); setLimit(PAGE); };
 
   return (
@@ -61,7 +62,7 @@ export function Files() {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           <div className="col-span-2 md:col-span-3 xl:col-span-1"><Field label="بحث باسم الجهاز"><span className="relative block"><Search className="absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden /><input className="field ps-8!" value={q} onChange={(e) => change(setQ)(e.target.value)} placeholder="مثل: ترومان أو HSP V2" /></span></Field></div>
           <Field label="الريسيفر"><select className="field" value={device} onChange={(e) => change(setDevice)(e.target.value)}><option value="">كل الأجهزة</option>{devices.map((d) => <option key={d.id} value={d.id}>{d.manufacturer} {d.model}</option>)}</select></Field>
-          <Field label="النوع"><select className="field" value={group} onChange={(e) => change(setGroup)(e.target.value)}><option value="">الكل</option><option value="open">يفتحها المحرر</option><option value="tv">شاشات</option><option value="mine">نزّلتها من قبل</option><optgroup label="المعالج">{Object.entries(GROUP).filter(([k]) => all.some((e) => e.group === k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</optgroup></select></Field>
+          <Field label="النوع"><select className="field" value={group} onChange={(e) => change(setGroup)(e.target.value)}><option value="">الكل</option><option value="open">متوقع فتحها في المحرر</option><option value="tv">شاشات</option><option value="mine">نزّلتها من قبل</option><optgroup label="المعالج">{Object.entries(GROUP).filter(([k]) => all.some((e) => e.group === k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</optgroup></select></Field>
           <Field label="المصدر"><select className="field" value={source} onChange={(e) => change(setSource)(e.target.value)}><option value="">كل المصادر</option>{sources.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
           <Field label="الترتيب"><select className="field" value={sort} onChange={(e) => setSort(e.target.value as 'date' | 'name')}><option value="date">الأحدث أولًا</option><option value="name">بالاسم</option></select></Field>
         </div>
@@ -73,7 +74,7 @@ export function Files() {
               <li key={e.id} className="grid items-center gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_15rem_auto]">
                 <div className="min-w-0">
                   <p className="font-semibold break-words"><bdi>{e.title}</bdi></p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">{e.tv ? <Badge tone="petrol">شاشة</Badge> : e.group && <Badge>{GROUP[e.group] ?? e.group}</Badge>}{supported(e) ? <Badge tone="good">يفتحها المحرر</Badge> : <Badge>للتحميل على الجهاز فقط</Badge>}{local.has(e.id) && <Badge tone="petrol">عندك نسخة</Badge>}{e.folder && <span className="text-[13px] text-muted"><bdi>{e.folder}</bdi></span>}</div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">{e.tv ? <Badge tone="petrol">شاشة</Badge> : e.group && <Badge>{GROUP[e.group] ?? e.group}</Badge>}{supported(e) ? <Badge tone="good">متوقع فتحه في المحرر</Badge> : <Badge>للتحميل على الجهاز فقط</Badge>}{picked && matchesDevice(picked, e.text) === 'near' && <Badge tone="warn">موديل أو معالج قريب، طابقه قبل التحميل</Badge>}{local.has(e.id) && <Badge tone="petrol">عندك نسخة</Badge>}{e.folder && <span className="text-[13px] text-muted"><bdi>{e.folder}</bdi></span>}</div>
                 </div>
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-[13px]">
                   <dt className="text-muted">{e.dateKind}</dt><dd className="font-medium">{fmtDate(e.date)}</dd>

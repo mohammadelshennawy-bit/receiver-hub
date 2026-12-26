@@ -101,7 +101,7 @@ export function Dashboard() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Card title={todays.length ? `نُشر اليوم: ${todays.length}` : 'أحدث ما رُصد'} pad={false}
-          action={<span className="flex gap-4"><a href="#updates" className="text-petrol-ink underline-offset-4 hover:underline">السوفت{fresh > 0 && ` (${num(fresh)} جديد)`}</a><a href="#files" className="text-petrol-ink underline-offset-4 hover:underline">ملفات القنوات{library && ` (${num(library.items.length)})`}</a></span>}>
+          action={<span className="flex gap-4"><a href="#updates" className="text-petrol-ink underline-offset-4 hover:underline">السوفت{fresh > 0 && ` (${num(fresh)} جديد)`}</a><a href="#files" className="text-petrol-ink underline-offset-4 hover:underline">ملفات القنوات{library && ` (${num(library.items.length + items.filter((i) => i.kind === 'channels' || i.kind === 'tv').length)})`}</a></span>}>
           {latest.length ? (
             <ul className="divide-y">
               {latest.map((i) => (

@@ -77,8 +77,9 @@ const overlay = <T extends { id: string }>(base: T[], custom: T[]) => [...base.f
 export const allDevices = (custom: DeviceProfile[]) => overlay(BUILTIN_DEVICES, custom).sort((a, b) => a.priority - b.priority || a.model.localeCompare(b.model));
 export const allBinaries = (custom: BinaryProfile[]) => overlay(BUILTIN_BINARY, custom);
 
-/** هل يخص هذا النص الجهاز؟ يُقارن بكلمات matchTerms وبمعالجات الجهاز. */
-export function matchesDevice(d: DeviceProfile, text: string): boolean {
+/** exact: النص يذكر الموديل نفسه. near: نفس الماركة أو العائلة، وقد يخص موديلًا آخر. */
+export function matchesDevice(d: Pick<DeviceProfile, 'manufacturer' | 'model' | 'matchTerms' | 'relatedTerms'>, text: string): 'exact' | 'near' | null {
   const t = text.toLowerCase().replace(/_/g, ' ');
-  return [...d.matchTerms, d.model].some((w) => t.includes(w.toLowerCase()));
+  const has = (terms: string[]) => terms.some((w) => t.includes(w.toLowerCase()));
+  return has([...d.matchTerms, `${d.manufacturer} ${d.model}`]) ? 'exact' : has(d.relatedTerms) ? 'near' : null;
 }

@@ -32,7 +32,7 @@ export function Devices() {
           </ul>
           {!shown.length && <Empty title="لا جهاز بهذا الاسم"><a className="underline" href="#profiles">أضف ملف تعريف له</a></Empty>}
         </div>
-        <DeviceDetail d={d} related={(updates?.items ?? []).filter((u) => u.model === d.model || matchesDevice(d, [u.title, u.brand, u.model, u.folder].join(' '))).slice(0, 5)} />
+        <DeviceDetail d={d} related={(['exact', 'near'] as const).flatMap((m) => (updates?.items ?? []).filter((u) => matchesDevice(d, [u.title, u.brand, u.model, u.folder].join(' ')) === m).slice(0, 5).map((u) => ({ ...u, near: m === 'near' })))} />
       </div>
       <section className="mt-8 space-y-4">
         <h2 className="text-xl font-semibold">الشاشات</h2>
@@ -66,7 +66,7 @@ export function Devices() {
   );
 }
 
-function DeviceDetail({ d, related }: { d: DeviceProfile; related: { id: string; title: string; url: string }[] }) {
+function DeviceDetail({ d, related }: { d: DeviceProfile; related: { id: string; title: string; url: string; near: boolean }[] }) {
   const s = d.safety;
   const chips = [...new Set(d.variants.map((v) => v.chipset))];
   return (
@@ -111,7 +111,10 @@ function DeviceDetail({ d, related }: { d: DeviceProfile; related: { id: string;
         {d.notes.length > 0 && <div className="mt-4"><Notice tone="petrol">{d.notes.map((n) => <p key={n}>{n}</p>)}</Notice></div>}
         {d.sources.length > 0 && <p className="mt-3 text-muted">المصادر: {d.sources.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer noopener" className="me-2 underline" dir="ltr">[{i + 1}] {new URL(u).hostname}</a>)}</p>}
       </Card>
-      {related.length > 0 && <Card title="تحديثات مرتبطة"><ul className="space-y-1.5">{related.map((r) => <li key={r.id}><a className="underline-offset-4 hover:underline" href={r.url} target="_blank" rel="noreferrer noopener"><bdi className="break-all">{r.title}</bdi></a></li>)}</ul></Card>}
+      {([[false, 'تحديثات هذا الموديل'], [true, 'من نفس الماركة أو العائلة']] as const).map(([near, title]) => {
+        const list = related.filter((r) => r.near === near);
+        return list.length > 0 && <Card key={title} title={title}>{near && <p className="mb-2 text-warn">لموديلات أخرى غالبًا. لا تحمّلها على جهازك قبل مطابقة الموديل والمعالج.</p>}<ul className="space-y-1.5">{list.map((r) => <li key={r.id}><a className="underline-offset-4 hover:underline" href={r.url} target="_blank" rel="noreferrer noopener"><bdi className="break-all">{r.title}</bdi></a></li>)}</ul></Card>;
+      })}
     </div>
   );
 }

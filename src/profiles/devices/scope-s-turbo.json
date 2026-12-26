@@ -4,7 +4,8 @@
   "manufacturer": "Scope",
   "model": "S-Turbo",
   "aliases": ["S Turbo", "STurbo", "سكوب تيربو", "سكوب S-Turbo"],
-  "matchTerms": ["scope", "سكوب", "turbo", "تيربو"],
+  "matchTerms": ["s-turbo", "s turbo", "scope turbo"],
+  "relatedTerms": ["scope", "سكوب"],
   "variants": [],
   "channelExtensions": [".bin", ".abs", ".sdx", ".udf"],
   "adapter": {

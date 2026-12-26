@@ -101,7 +101,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
 
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: [T, ReactNode][] }) {
   return (
-    <div role="tablist" className="flex gap-1 overflow-x-auto border-b">
+    <div role="tablist" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b">
       {items.map(([k, label]) => (
         <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => onChange(k)}
           className={cx('-mb-px min-h-10 border-b-2 px-3 font-medium whitespace-nowrap', value === k ? 'border-coral text-ink' : 'border-transparent text-muted hover:text-ink')}>{label}</button>

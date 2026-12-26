@@ -11,8 +11,10 @@ export const deviceProfileSchema = z.object({
   manufacturer: z.string().min(1),
   model: z.string().min(1),
   aliases: z.array(z.string()).default([]),
-  /** كلمات تربط ملفات القنوات والسوفت المرصودة بهذا الجهاز */
+  /** كلمات تعني هذا الموديل بعينه في عناوين الملفات المرصودة */
   matchTerms: z.array(z.string().min(3)).default([]),
+  /** كلمات الماركة أو العائلة: ملفات قريبة قد تخص موديلًا آخر، وتُعرض منفصلة بتنبيه */
+  relatedTerms: z.array(z.string().min(3)).default([]),
   /** النسخ التي بيع بها الموديل. كل نسخة مزيج محدد من معالج وفلاش. */
   variants: z.array(z.object({
     chipset: z.string().min(1),

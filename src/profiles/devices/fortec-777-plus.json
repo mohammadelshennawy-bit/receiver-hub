@@ -4,7 +4,8 @@
   "manufacturer": "Fortec",
   "model": "777 PLUS",
   "aliases": ["Fortec Star 777 Plus", "777PLUS", "777 PLUS Mini HD", "فورتك 777 بلس", "فورتيك 777 بلس", "HSP06TV1S4"],
-  "matchTerms": ["fortec", "فورتك", "فورتيك", "777 plus", "777 بلس", "hsp06tv"],
+  "matchTerms": ["fortec 777 plus", "فورتك 777", "فورتيك 777", "hsp06tv"],
+  "relatedTerms": ["fortec", "فورتك", "فورتيك"],
   "variants": [
     { "chipset": "1506TV", "flashMB": 4, "note": "مستنتج من رمز الهاردوير HSP06TV1S4 (06TV = 1506TV، S4 = 4MB)، وغير مؤكد من الشركة" }
   ],

@@ -4,7 +4,8 @@
   "manufacturer": "Truman",
   "model": "TM-iWatch",
   "aliases": ["TM iWatch", "TM-I WATCH", "ترومان iwatch", "ترومان اي واتش"],
-  "matchTerms": ["truman", "ترومان", "تورمان", "iwatch"],
+  "matchTerms": ["iwatch", "i watch"],
+  "relatedTerms": ["truman", "ترومان", "تورمان"],
   "variants": [
     { "chipset": "1506T", "flashMB": 4 },
     { "chipset": "1506T", "flashMB": 8 },

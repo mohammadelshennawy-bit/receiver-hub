@@ -63,12 +63,13 @@ export function Updates() {
     }).sort((a, b) => itemDate(b).localeCompare(itemDate(a)));
   }, [items, q, f, watch]);
 
+  // تحت الجهاز ما يذكر موديله فقط، وباقي سوفت الماركة تحت اسم الماركة حتى لا يُحمَّل سوفت موديل آخر.
   // الجهاز المعرّف أولًا بترتيب أولويته، ثم باقي الماركات، ثم المعالجات. السجل قد يظهر تحت أكثر من جهاز
   const groups = useMemo(() => {
     const left = new Set(rows);
     const out: { key: string; title: string; rows: UpdateItem[] }[] = [];
     for (const d of devices) {
-      const mine = rows.filter((i) => matchesDevice(d, [i.title, i.brand, i.model, i.chipset, i.folder].join(' ')));
+      const mine = rows.filter((i) => matchesDevice(d, [i.title, i.brand, i.model, i.chipset, i.folder].join(' ')) === 'exact');
       mine.forEach((i) => left.delete(i));
       out.push({ key: d.id, title: `${d.manufacturer} ${d.model}`, rows: mine });
     }
