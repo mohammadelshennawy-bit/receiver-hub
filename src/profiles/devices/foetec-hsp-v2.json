@@ -5,6 +5,13 @@
   "model": "Sunplus HSP V2",
   "aliases": ["Foetec_sunplus HSP V2", "HSP V2", "HSP.V2", "HSPV2", "فوتيك", "فورتيك"],
   "matchTerms": ["hsp v2", "hsp.v2", "hspv2", "foetec"],
+  "group": {
+    "label": "Foetec_sunplus HSP V2",
+    "format": "HSP V2",
+    "fileNames": ["Foetec_sunplus HSP V2", "Fortec 777 plus HSP06TV1S4"],
+    "chipsets": ["1506TV"],
+    "recordSizes": [92]
+  },
   "variants": [],
   "softwareFamilies": ["HSP V2", "Vanilla HSP V2"],
   "channelExtensions": [".bin"],
@@ -16,7 +23,8 @@
   },
   "safety": {},
   "notes": [
-    "مرجع الإصدار: Foetec_sunplus HSP V2_7May2026، وقُرئ وأُعيدت كتابته مطابقًا بايتًا ببايت. لم يُجرَّب بعد على الجهاز.",
+    "يعمل على ريسيفر Fortec 777 plus HSP06TV1S4 حسب صاحبه. لم تُجرَّب بعد ملفات مُصدَّرة من هذا التطبيق.",
+    "مرجع الإصدار: Foetec_sunplus HSP V2_7May2026، وقُرئ وأُعيدت كتابته مطابقًا بايتًا ببايت.",
     "ملفات HSP V1 وHSP V2 وHSP V3 ليست بديلة لبعضها. استخدم ملفًا مستخرجًا من جهازك نفسه."
   ]
 }

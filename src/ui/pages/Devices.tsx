@@ -80,7 +80,7 @@ function DeviceDetail({ d, related }: { d: DeviceProfile; related: { id: string;
           <Row k="الشركة المصنعة"><Ltr mono={false}>{d.manufacturer}</Ltr></Row>
           <Row k="المعالج">{chips.length ? list(chips) : 'غير مؤكد من مصدر عام'}</Row>
           <Row k="حجم الفلاش">{d.variants.length ? list([...new Set(d.variants.map((v) => `${v.flashMB}MB`))]) : d.group ? 'غير مطلوب لملف القنوات' : 'غير محدد'}</Row>
-          <Row k="رقم الهاردوير">{d.group ? 'غير مطلوب لملف القنوات' : list(d.hardwareIds, 'يُدخل من شاشة معلومات الجهاز')}</Row>
+          <Row k="رقم الهاردوير">{d.group && !d.hardwareIds.length ? 'غير مطلوب لملف القنوات' : list(d.hardwareIds, 'يُدخل من شاشة معلومات الجهاز')}</Row>
           <Row k="نوع السوفت">{list(d.softwareFamilies)}</Row>
           <Row k="السيرفر">{d.server}</Row>
           <Row k="الريموت">{d.remote}</Row>

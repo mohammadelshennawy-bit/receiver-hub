@@ -123,13 +123,17 @@ function TvGate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; b
 }
 
 /** اسم الملف الناتج: يقترح وصفًا لمحتواه، ويمكن تعديله. */
-function useFileName(db: ChannelDb, source: SourceFile, model: string) {
+function useFileName(db: ChannelDb, source: SourceFile, device: DeviceProfile) {
+  const names = device.group?.fileNames ?? [];
+  const [picked, setPicked] = useState<string | null>(null);
+  const model = picked && names.includes(picked) ? picked : names[0] ?? device.model;
   const [lang, setLang] = useState<'ar' | 'en'>('ar');
   const [typed, setTyped] = useState<string | null>(null);
   const auto = useMemo(() => describeFile(db, { merged: !!source.merged, device: model, day: cairoDay(new Date()), lang }), [db, source, model, lang]);
   const stem = cleanFileName((typed ?? auto).replace(/\.bin$/i, '')) || auto;
   const field = (
     <div>
+      {names.length > 1 && <div className="mb-3"><Field label="تسمية الناتج"><select className="field" dir="ltr" value={model} onChange={(e) => { setPicked(e.target.value); setTyped(null); }}>{names.map((n) => <option key={n}>{n}</option>)}</select></Field></div>}
       <Field label="اسم الملف"><input className="field" dir="auto" value={typed ?? auto} onChange={(e) => setTyped(e.target.value)} /></Field>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-muted"><span>يُضاف امتداد كل صيغة تلقائيًا</span><button type="button" className="min-h-8 text-petrol-ink underline underline-offset-4" onClick={() => { setTyped(null); if (typed === null) setLang(lang === 'ar' ? 'en' : 'ar'); }}>{typed !== null ? 'الاسم المقترح' : lang === 'ar' ? 'اسم بالإنجليزية' : 'اسم بالعربية'}</button></div>
     </div>
@@ -164,7 +168,7 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
   }, [source, latest]);
   const [refAt, setRefAt] = useState<number | null>(null);
   const reference = useMemo<ReferenceFile | null>(() => custom ?? (refAt === null ? undefined : refs[refAt]) ?? refs.find((r) => acceptsBinary(device, { template: r.bytes, profile: r.profile })) ?? refs[0] ?? null, [custom, refs, refAt, device]);
-  const file = useFileName(db, source, device.model);
+  const file = useFileName(db, source, device);
   const changes = useMemo(() => summarizeChanges(baseline, db), [baseline, db]);
   const gate = useMemo(() => runSafetyGate({ db, device, target, origin: same ? target : origin, reference }), [db, device, target, origin, same, reference]);
   // أي تغيير في المدخلات يلغي الإقرار السابق: لا يُقبل إقرار على فحص قديم
@@ -190,7 +194,7 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
             <div className="space-y-4">
               <Field label="الجهاز أو الإعداد الجاهز" hint={device.adapter.note}><select className="field" value={device.id} onChange={(e) => { setDeviceId(e.target.value); setTarget(NONE); setOrigin(NONE); setSame(false); setRefAt(null); }}>{devices.map((d) => <option key={d.id} value={d.id}>{deviceLabel(d)}</option>)}</select></Field>
               {device.group ? <Notice tone="petrol" title="كل الإعدادات محددة">
-                <p>المعالجات: <Ltr>{device.group.chipsets.join(' - ')}</Ltr>{device.group.suffixes.length > 0 && <>، بأنواعها <Ltr>{device.group.suffixes.join(' - ')}</Ltr></>}. الصيغة: <Ltr>Normal DK-OTP</Ltr>.</p>
+                <p>{device.group.chipsets.length > 1 ? 'المعالجات' : 'المعالج'}: <Ltr>{device.group.chipsets.join(' - ')}</Ltr>{device.group.suffixes.length > 0 && <>، بأنواعها <Ltr>{device.group.suffixes.join(' - ')}</Ltr></>}. الصيغة: <Ltr>{device.group.format}</Ltr>.</p>
                 <p className="text-muted">لا يلزم معالج ولا فلاش ولا رقم هاردوير؛ يُفحص تركيب الملف نفسه.</p>
               </Notice> : <>
                 <Identity id="target" value={target} onChange={setTarget} device={device} />

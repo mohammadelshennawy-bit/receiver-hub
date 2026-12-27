@@ -30,7 +30,12 @@ export const deviceProfileSchema = z.object({
    * التوافق يُفحص من تركيب الملف (حجم السجل)، فلا يُطلب معالج ولا فلاش ولا رقم هاردوير.
    */
   group: z.object({
-    label: z.string().min(1), chipsets: z.array(z.string()).min(1), suffixes: z.array(z.string()).default([]),
+    label: z.string().min(1),
+    /** نوع الملف كما يظهر للمستخدم، مثل Normal DK-OTP */
+    format: z.string().min(1),
+    /** أسماء يختار المستخدم منها لتسمية الناتج، والأول هو المقترح. فارغة = اسم الموديل */
+    fileNames: z.array(z.string().min(1)).default([]),
+    chipsets: z.array(z.string()).min(1), suffixes: z.array(z.string()).default([]),
     recordSizes: z.array(z.number().int().positive()).min(1), testedOn: z.string().optional(),
   }).strict().optional(),
   /** أرقام البوردة/الهاردوير المؤكدة. فارغة = يجب أن يدخلها المستخدم من شاشة «معلومات الجهاز». */

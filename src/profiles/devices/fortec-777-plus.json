@@ -6,6 +6,13 @@
   "aliases": ["Fortec Star 777 Plus", "777PLUS", "777 PLUS Mini HD", "فورتك 777 بلس", "فورتيك 777 بلس", "HSP06TV1S4"],
   "matchTerms": ["fortec 777 plus", "فورتك 777", "فورتيك 777", "hsp06tv"],
   "relatedTerms": ["fortec", "فورتك", "فورتيك", "hsp v1", "hsp v2"],
+  "group": {
+    "label": "Fortec 777 plus HSP06TV1S4",
+    "format": "HSP V2",
+    "fileNames": ["Fortec 777 plus HSP06TV1S4", "Foetec_sunplus HSP V2"],
+    "chipsets": ["1506TV"],
+    "recordSizes": [92]
+  },
   "variants": [
     { "chipset": "1506TV", "flashMB": 4, "note": "مستنتج من رمز الهاردوير HSP06TV1S4 (06TV = 1506TV، S4 = 4MB)، وغير مؤكد من الشركة" }
   ],
@@ -17,16 +24,17 @@
   "channelExtensions": [".bin"],
   "hevc": false,
   "adapter": {
-    "id": "sunplus-1506",
-    "status": "needs-template",
-    "binaryProfiles": ["sunplus-hsp", "sunplus-db15"],
-    "note": "الحقن داخل db.bin المستخرج من جهازك. لم يُختبر بعد على جهاز فعلي."
+    "id": "foetec-hsp-v2",
+    "status": "experimental",
+    "binaryProfiles": ["sunplus-hsp"],
+    "note": "كل الإعدادات باختيار واحد، لملفات HSP V2."
   },
   "safety": { "maxChannels": 5980, "maxTransponders": 2500 },
   "notes": [
     "البوردة HSP06TV1S4 مستخدمة في ماركات أخرى، لذلك تطابق رقم الهاردوير وحده لا يكفي: راجع أيضًا S/W وF/W.",
     "أبلغ مستخدمون لأجهزة بهذه البوردة أن ملف قنوات غير متوافق يُظهر 20 قناة فقط بعد التحميل. إن حدث ذلك أعد تحميل نسختك الأصلية.",
-    "لم يتأكد هل قائمة هذا الجهاز من نوع HSP V1 أم HSP V2، والملفان غير متبادلين."
+    "قائمة هذا الجهاز من نوع HSP V2 حسب صاحبه: ملف Foetec_sunplus HSP V2 الناتج من STB Channel Editor يعمل عليه. لا تستخدم HSP V1.",
+    "لم يُجرَّب عليه بعد ملف مُصدَّر من هذا التطبيق."
   ],
   "sources": [
     "https://masrawysat.com/vb/showthread.php?t=3235712",

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { injectBinary } from '../src/core/binary/engine';
+import { injectBinary, parseBinary } from '../src/core/binary/engine';
+import { handmadeDb15 } from './helpers';
 import { importFile } from '../src/core/formats/import';
 import { parseJson, toJson } from '../src/core/formats/generic';
 import { runSafetyGate } from '../src/core/export/safety';
@@ -180,5 +181,20 @@ describe('جلسة الملفين', () => {
     expect(new DataView(got.raw!.bytes.slice().buffer).getUint16(72, true)).toBe(222);
     expect([got.name, got.favs]).toEqual([out.channels[at].name, 4]);
     expect(new DataView(written.channels.find((_, i) => !out.channels[i].diff)!.raw!.bytes.slice().buffer).getUint16(72, true)).toBe(111);
+  });
+  it('داكي داخل HSP: الصوت الثاني ونوع الصوت ينتقلان للجديد وللمتغيّر تردده', () => {
+    const open = (b: Uint8Array) => importFile('db.bin', b, BUILTIN_BINARY);
+    const audio = (db: ChannelDb, pid: number): ChannelDb => ({ ...db, channels: db.channels.map((c) => { const bytes = c.raw!.bytes.slice(); const v = new DataView(bytes.buffer); v.setUint32(68, 0x81, true); v.setUint16(72, pid, true); v.setUint32(76, 3, true); return { ...c, raw: { ...c.raw!, bytes } }; }) });
+    const HSP = BUILTIN_BINARY.find((x) => x.id === 'sunplus-hsp')!;
+    const seed = handmadeDb15(92, 32);
+    const strip = (db: ChannelDb): ChannelDb => ({ ...db, satellites: db.satellites.map((s) => ({ ...s, raw: undefined })), transponders: db.transponders.map((t) => ({ ...t, raw: undefined })), channels: db.channels.map((c) => ({ ...c, raw: undefined })) });
+    const hspBytes = injectBinary(HSP, seed, strip(open(demoFile()).db)).bytes;
+    const x = audio(open(hspBytes).db, 111), y = audio(open(demoNewerFile()).db, 222);
+    const p = comparePair(x, y, null);
+    const out = mergePair(x, y, p, presetFor(p, 'add'), { base: 'mine', place: 'end' }).db;
+    const written = parseBinary(HSP, injectBinary(HSP, hspBytes, out).bytes).db;
+    const read = (state?: string) => out.channels.flatMap((c, i) => { if (c.diff?.state !== state) return []; const v = new DataView(written.channels[i].raw!.bytes.slice().buffer); return [[v.getUint32(68, true), v.getUint16(72, true), v.getUint32(76, true)].join()]; });
+    for (const s of ['new', 'moved']) expect([...new Set(read(s))]).toEqual(['129,222,3']);
+    expect([...new Set(read())]).toEqual(['129,111,3']);
   });
 });

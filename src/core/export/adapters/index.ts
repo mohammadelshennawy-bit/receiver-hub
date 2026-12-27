@@ -30,7 +30,7 @@ export const foetecHspV2 = templateAdapter('foetec-hsp-v2', 'Foetec Sunplus HSP 
   if (info.recordSize === 88) return [{ id: 'hsp', severity: 'block', title: 'الملف المرجعي HSP V1', detail: 'هذا الجهاز يقبل HSP V2 فقط، والنسختان غير متبادلتين.' }];
   if (named && named[1] !== '2')
     return [{ id: 'hsp', severity: 'confirm', title: `اسم الملف المرجعي يشير إلى HSP V${named[1]}`, detail: 'نسخ HSP ليست بديلة لبعضها. استخدم ملفًا مستخرجًا من جهازك.' }];
-  return [{ id: 'hsp', severity: 'pass', title: 'معرّف النسخة محفوظ', detail: `كلمة الترويسة ${word} وسجل القناة ${info.recordSize} بايت يُنقلان كما هما من الملف المرجعي.` }];
+  return [...(ctx.device.hevc ? [] : hevcCheck(ctx)), { id: 'hsp', severity: 'pass', title: 'معرّف النسخة محفوظ', detail: `كلمة الترويسة ${word} وسجل القناة ${info.recordSize} بايت يُنقلان كما هما من الملف المرجعي.` }];
 });
 
 /** الموديلان بمعالج 2507L داكي. الملفات الشقيقة بسجل أطول (Multistream) لا تُقبل دون تأكيد. */

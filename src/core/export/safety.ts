@@ -107,10 +107,10 @@ export function runSafetyGate(ctx: ExportContext): GateResult {
     const { info } = parseBinary(ref.profile, ref.bytes);
     add('format', 'pass', 'صيغة الملف المرجعي', `${ref.profile.name}، ${info.recordLabel}`);
     if (group && !group.recordSizes.includes(info.recordSize)) {
-      add('group', 'block', 'الملف ليس من نوع هذا الإعداد', `${group.label} يقبل ملفات Normal DK-OTP فقط، وهذا الملف ${info.recordLabel}. اختر موديل جهازك بدلًا منه.`);
+      add('group', 'block', 'الملف ليس من نوع هذا الإعداد', `${group.label} يقبل ملفات ${group.format} فقط، وهذا الملف ${info.recordLabel}. اختر موديل جهازك بدلًا منه.`);
       return done(null);
     }
-    if (group) add('group', 'pass', 'الإعداد مناسب للملف', `تركيب الملف هو المشترك بين معالجات ${group.chipsets.join(' و')}.`);
+    if (group) add('group', 'pass', 'الإعداد مناسب للملف', `تركيب الملف ${group.format} كما يطلبه الإعداد.`);
     if (!info.recordKnown) add('record', 'confirm', 'نسخة غير موثقة من الصيغة', `حجم السجل ${info.recordSize} بايت غير موجود في المراجع. البايتات الإضافية تُنقل كما هي.`);
     if (!roundTripProof(ctx)) { add('roundtrip', 'block', 'فشل اختبار الدوران', 'إعادة كتابة المرجع دون تعديل لم تُعطِ الملف نفسه.'); return done(null); }
     add('roundtrip', 'pass', 'اختبار الدوران ناجح', 'إعادة كتابة المرجع دون تعديل تطابقه بايتًا ببايت.');

@@ -11,6 +11,6 @@ export function acceptsBinary(d: DeviceProfile, b?: { template: Uint8Array; prof
   try { return d.group.recordSizes.includes(parseBinary(b.profile, b.template).info.recordSize); } catch { return false; }
 }
 
-/** اختيار المستخدم أولًا، وإلا فأول جهاز يناسب الملف المفتوح. */
+/** اختيار المستخدم أولًا، ثم الإعداد الجاهز المناسب للملف المفتوح، ثم أول جهاز يناسبه. */
 export const pickDevice = (devices: DeviceProfile[], chosen: string | null, b?: { template: Uint8Array; profile: BinaryProfile }): DeviceProfile =>
-  devices.find((d) => d.id === chosen) ?? devices.find((d) => acceptsBinary(d, b)) ?? devices[0];
+  devices.find((d) => d.id === chosen) ?? devices.find((d) => d.group && acceptsBinary(d, b)) ?? devices.find((d) => acceptsBinary(d, b)) ?? devices[0];

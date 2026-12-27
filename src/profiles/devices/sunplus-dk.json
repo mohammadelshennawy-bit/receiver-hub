@@ -8,6 +8,7 @@
   "channelTerms": ["داكي", "داكى", "daky", "dk-t", "dk-otp", "dk normal"],
   "group": {
     "label": "صن بلص داكى (2507-1507-1506) (DK-TV-HV-T-F-G) SunPlus",
+    "format": "Normal DK-OTP",
     "chipsets": ["2507", "1507", "1506"],
     "suffixes": ["DK", "TV", "HV", "T", "F", "G"],
     "recordSizes": [92],

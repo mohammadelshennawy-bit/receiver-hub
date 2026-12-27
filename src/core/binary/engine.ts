@@ -1,3 +1,4 @@
+import { sharedAudio } from './audio';
 import { concatBytes, equalBytes, intSize, readInt, writeInt } from '../bytes';
 import { checksum } from '../checksum';
 import { decodeDvbField, encodeDvbField } from '../encoding';
@@ -288,6 +289,9 @@ export function injectBinary(p: BinaryProfile, template: Uint8Array, db: Channel
 
   const chanRecord = (c: Channel) => {
     const { rec, fromRaw } = base(c.raw, recordSize, p.channel.init);
+    // قناة من صيغة شقيقة: الصوت الثاني ونوع الصوت لا مكان لهما في المخطط، فيُنقلان كما هما
+    const audio = fromRaw ? null : sharedAudio(c.raw, p.id);
+    if (audio && audio.at + audio.bytes.length <= recordSize) rec.set(audio.bytes, audio.at);
     const f = p.channel.fields;
     const before = fromRaw ? readChan(rec, p, c.kind) : null;
     const tp = c.tpId === null ? undefined : tpIndex.get(c.tpId);
