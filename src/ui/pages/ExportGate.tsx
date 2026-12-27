@@ -1,3 +1,4 @@
+import { acceptsBinary, deviceLabel, pickDevice } from '../../profiles/pick';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleCheck, OctagonX, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { canDownload, runSafetyGate } from '../../core/export/safety';
@@ -143,7 +144,7 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
   // المتابَعة أولًا
   const devices = useMemo(() => [...followed.devices, ...allDevices(customDevices).filter((d) => !followed.devices.includes(d))], [customDevices, followed]);
   const { target: deviceId, setTarget: setDeviceId } = useStudio();
-  const device = devices.find((d) => d.id === deviceId) ?? devices[0];
+  const device = pickDevice(devices, deviceId, source.binary ?? source.merged?.original.source.binary);
   const [target, setTarget] = useState(NONE);
   const [same, setSame] = useState(false);
   const [origin, setOrigin] = useState(NONE);
@@ -162,8 +163,7 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
       .sort((a, b) => Number(b.bytes === base) - Number(a.bytes === base));
   }, [source, latest]);
   const [refAt, setRefAt] = useState<number | null>(null);
-  const accepted = device.adapter.binaryProfiles;
-  const reference = useMemo<ReferenceFile | null>(() => custom ?? (refAt === null ? undefined : refs[refAt]) ?? refs.find((r) => !accepted.length || accepted.includes(r.profile.id)) ?? refs[0] ?? null, [custom, refs, refAt, accepted]);
+  const reference = useMemo<ReferenceFile | null>(() => custom ?? (refAt === null ? undefined : refs[refAt]) ?? refs.find((r) => acceptsBinary(device, { template: r.bytes, profile: r.profile })) ?? refs[0] ?? null, [custom, refs, refAt, device]);
   const file = useFileName(db, source, device.model);
   const changes = useMemo(() => summarizeChanges(baseline, db), [baseline, db]);
   const gate = useMemo(() => runSafetyGate({ db, device, target, origin: same ? target : origin, reference }), [db, device, target, origin, same, reference]);
@@ -188,18 +188,23 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
         <div className="min-w-0 space-y-5">
           <Card title="الجهاز المستهدف" action={<StatusBadge status={device.adapter.status} />}>
             <div className="space-y-4">
-              <Field label="الموديل" hint={device.adapter.note}><select className="field" value={device.id} onChange={(e) => { setDeviceId(e.target.value); setTarget(NONE); setOrigin(NONE); setSame(false); setRefAt(null); }}>{devices.map((d) => <option key={d.id} value={d.id}>{d.manufacturer} {d.model}</option>)}</select></Field>
-              <Identity id="target" value={target} onChange={setTarget} device={device} />
-              <p className="text-muted">تجد هذه البيانات في الجهاز من: الإعدادات، ثم الإصدار أو معلومات الجهاز.</p>
+              <Field label="الجهاز أو الإعداد الجاهز" hint={device.adapter.note}><select className="field" value={device.id} onChange={(e) => { setDeviceId(e.target.value); setTarget(NONE); setOrigin(NONE); setSame(false); setRefAt(null); }}>{devices.map((d) => <option key={d.id} value={d.id}>{deviceLabel(d)}</option>)}</select></Field>
+              {device.group ? <Notice tone="petrol" title="كل الإعدادات محددة">
+                <p>المعالجات: <Ltr>{device.group.chipsets.join(' - ')}</Ltr>{device.group.suffixes.length > 0 && <>، بأنواعها <Ltr>{device.group.suffixes.join(' - ')}</Ltr></>}. الصيغة: <Ltr>Normal DK-OTP</Ltr>.</p>
+                <p className="text-muted">لا يلزم معالج ولا فلاش ولا رقم هاردوير؛ يُفحص تركيب الملف نفسه.</p>
+              </Notice> : <>
+                <Identity id="target" value={target} onChange={setTarget} device={device} />
+                <p className="text-muted">تجد هذه البيانات في الجهاز من: الإعدادات، ثم الإصدار أو معلومات الجهاز.</p>
+              </>}
             </div>
           </Card>
           <Card title="الملف المرجعي" action={<><Button size="sm" onClick={() => input.current?.click()}>{reference ? 'ملف مرجعي آخر' : 'رفع ملف مرجعي'}</Button><input ref={input} type="file" accept=".bin,.sdx,.abs,.fdu,.udf" className="hidden" onChange={(e) => { void pickRef(e.target.files?.[0]); e.target.value = ''; }} /></>}>
             {reference ? (
               <div className="space-y-4">
-                {!custom && refs.length > 1 && <Field label="اكتب المدمج داخل نسخة من" hint="اختر الملف المستخرج من الجهاز المستهدف."><select className="field" value={refs.indexOf(reference)} onChange={(e) => { setRefAt(Number(e.target.value)); setSame(false); setOrigin(NONE); }}>{refs.map((r, i) => <option key={i} value={i}>{r.name}</option>)}</select></Field>}
+                {!custom && refs.length > 1 && <Field label="اكتب المدمج داخل نسخة من" hint={device.group ? 'يحدد الملف الذي يُكتب داخل نسخة منه. الأصلي مناسب.' : 'اختر الملف المستخرج من الجهاز المستهدف.'}><select className="field" value={refs.indexOf(reference)} onChange={(e) => { setRefAt(Number(e.target.value)); setSame(false); setOrigin(NONE); }}>{refs.map((r, i) => <option key={i} value={i}>{r.name}</option>)}</select></Field>}
                 <p><Ltr className="break-all">{reference.name}</Ltr> <span className="text-muted">({num(reference.bytes.length)} بايت{custom || source.merged ? '' : '، هو الملف المفتوح في المحرر'})</span>{custom && <button type="button" className="ms-2 text-petrol-ink underline underline-offset-4" onClick={() => setCustom(null)}>إلغاء</button>}</p>
-                <label className="flex items-start gap-2 font-medium"><input type="checkbox" className="mt-1.5 size-4 accent-petrol-ink" checked={same} onChange={(e) => setSame(e.target.checked)} />استخرجتُ هذا الملف من الجهاز المستهدف نفسه</label>
-                {!same && <div className="border-t pt-4"><p className="mb-3 text-muted">بيانات الجهاز الذي استُخرج منه الملف:</p><Identity id="origin" value={origin} onChange={setOrigin} /></div>}
+                {!device.group && <label className="flex items-start gap-2 font-medium"><input type="checkbox" className="mt-1.5 size-4 accent-petrol-ink" checked={same} onChange={(e) => setSame(e.target.checked)} />استخرجتُ هذا الملف من الجهاز المستهدف نفسه</label>}
+                {!device.group && !same && <div className="border-t pt-4"><p className="mb-3 text-muted">بيانات الجهاز الذي استُخرج منه الملف:</p><Identity id="origin" value={origin} onChange={setOrigin} /></div>}
               </div>
             ) : <p className="text-muted">القائمة المفتوحة جاءت من {source.label}، وهي صيغة لا تحمل بنية الجهاز. ارفع ملف القنوات المستخرج من جهازك ليتم الحقن داخله.</p>}
             {refError && <div className="mt-4"><Notice tone="bad" title="تعذّر قبول الملف المرجعي">{refError}</Notice></div>}
@@ -211,7 +216,7 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
           <Card title="التعديلات على الأصل"><Changes c={changes} /></Card>
           <Card title="التصدير">
             <div className="space-y-4">
-              {gate.level === 'block' && <Notice tone="bad" title="التصدير متوقف">أصلح الموانع في نتيجة الفحص أولًا.</Notice>}
+              {gate.level === 'block' && <Notice tone="bad" title="التصدير متوقف">{stop(gate.checks)}. التفاصيل في نتيجة الفحص.</Notice>}
               {gate.level === 'confirm' && <Notice tone="bad" title="بيانات الجهازين غير متطابقة أو ناقصة">تحميل ملف من جهاز مختلف قد يُفقد القنوات أو يوقف الجهاز عن الإقلاع. الأسلم استخدام ملف مستخرج من جهازك نفسه.</Notice>}
               {gate.result && gate.level !== 'pass' && <label className="flex items-start gap-2"><input type="checkbox" className="mt-1.5 size-4 accent-petrol-ink" checked={ack} onChange={(e) => setAck(e.target.checked)} />قرأت التنبيهات، ومعي نسخة من الملف الأصلي.</label>}
               {gate.result && gate.level === 'confirm' && <Field label={`اكتب ${device.model} للمتابعة`}><input className="field" dir="ltr" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></Field>}

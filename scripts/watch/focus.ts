@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { RECEIVER_BRANDS } from '../../src/core/brands';
+import { deviceLabel } from '../../src/profiles/pick';
 import { followUpdate, isMain, matchesDevice, itemText, type Followed, type Match } from '../../src/core/follow';
 import type { UpdateItem } from '../../src/core/updates';
 import { TV_BRANDS } from '../../src/data/tv';
@@ -34,5 +35,5 @@ export function pickFocused(items: UpdateItem[], f: Followed | 'all'): { item: U
 /** جدول ملخص الفحص للأجهزة الأساسية: الجديد اليوم وإجمالي المرصود. */
 export const focusTable = (devices: DeviceProfile[], added: UpdateItem[], all: UpdateItem[]) => {
   const n = (d: DeviceProfile, xs: UpdateItem[], m: Match) => xs.filter((i) => i.kind !== 'tv' && matchesDevice(d, itemText(i), i.kind === 'channels') === m).length;
-  return `| الجهاز | جديد للموديل | جديد قريب منه | إجمالي الموديل |\n|---|---|---|---|\n${devices.filter(isMain).map((d) => `| ${d.manufacturer} ${d.model} | ${n(d, added, 'exact')} | ${n(d, added, 'near')} | ${n(d, all, 'exact')} |`).join('\n')}`;
+  return `| الجهاز | جديد للموديل | جديد قريب منه | إجمالي الموديل |\n|---|---|---|---|\n${devices.filter(isMain).map((d) => `| ${deviceLabel(d)} | ${n(d, added, 'exact')} | ${n(d, added, 'near')} | ${n(d, all, 'exact')} |`).join('\n')}`;
 };

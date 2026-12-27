@@ -4,10 +4,12 @@ import { parseBinary } from '../src/core/binary/engine';
 import { classify } from '../src/core/ops/classify';
 import { applyTpChanges, emptyTransponders, findIssues, parseTpChanges, removeDuplicates } from '../src/core/ops/cleanup';
 import { applyMerge, diffDbs } from '../src/core/ops/merge';
-import { moveBefore, moveToNumber, ORDER_TEMPLATES, smartOrder } from '../src/core/ops/order';
+import { moveBefore, moveStep, moveToNumber, ORDER_TEMPLATES, smartOrder } from '../src/core/ops/order';
 import { importFile } from '../src/core/formats/import';
 import { toCsv, toJson, toM3u, toXml, flatten } from '../src/core/formats/generic';
 import { writeSatcoDx } from '../src/core/formats/satcodx';
+import { emptyDb, newChannel } from '../src/core/schema';
+import { useStudio } from '../src/store/studio';
 import { DB15 } from './helpers';
 
 const demo = () => parseBinary(DB15, demoFile()).db;
@@ -175,5 +177,35 @@ describe('الصيغ العامة', () => {
     const out = writeSatcoDx(r.db.channels).bytes;
     expect(out.length).toBe(src.length);
     expect(importFile('x.sdx', out, []).db.channels[0].name).toBe('New Name Long');
+  });
+});
+
+describe('التحريك بالأسهم', () => {
+  const list = [...'abcde'].map((id) => newChannel({ id, name: id })).concat([...'xy'].map((id) => newChannel({ id, name: id, kind: 'radio' })));
+  const go = (ids: string, up: boolean, shown?: string) => moveStep(list, new Set(ids), up, shown === undefined ? undefined : list.filter((c) => shown.includes(c.id))).map((c) => c.id).join('');
+  it('خطوة لأعلى ولأسفل، والمجموعة تتحرك معًا', () => {
+    expect(go('c', true)).toBe('acbdexy');
+    expect(go('c', false)).toBe('abdcexy');
+    expect(go('bc', true)).toBe('bcadexy');
+    expect(go('bc', false)).toBe('adbcexy');
+    expect(go('bd', false)).toBe('acbedxy');
+  });
+  it('تقف عند الطرف ولا تعبر بين التلفزيون والراديو', () => {
+    expect(moveStep(list, new Set('ab'), true)).toBe(list);
+    expect(moveStep(list, new Set('e'), false)).toBe(list);
+    expect(moveStep(list, new Set('x'), true)).toBe(list);
+    expect(go('ac', true)).toBe('acbdexy');
+  });
+  it('مع فلتر تتخطى الجارة الظاهرة', () => {
+    expect(go('e', true, 'ae')).toBe('eabcdxy');
+    expect(go('a', false, 'ad')).toBe('bcdaexy');
+  });
+  it('الخطوات المتتابعة تراجع واحد', () => {
+    useStudio.setState({ db: { ...emptyDb(), channels: list }, source: {} as never, baseline: emptyDb(), past: [], future: [] });
+    for (let i = 0; i < 3; i++) { const { db, commitStep } = useStudio.getState(); commitStep('تحريك', { ...db!, channels: moveStep(db!.channels, new Set('e'), true) }, 'e'); }
+    expect(useStudio.getState().db!.channels.map((c) => c.id).join('')).toBe('aebcdxy');
+    expect(useStudio.getState().past).toHaveLength(1);
+    useStudio.getState().undo();
+    expect(useStudio.getState().db!.channels).toBe(list);
   });
 });

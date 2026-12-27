@@ -1,3 +1,4 @@
+import { deviceLabel } from '../../profiles/pick';
 import { useMemo, useRef, useState } from 'react';
 import { importFile } from '../../core/formats/import';
 import type { BinaryProfile } from '../../core/binary/profile';
@@ -63,7 +64,7 @@ export function Profiles() {
       <PageHead title="ملفات التعريف">أضف جهازًا أو صيغة جديدة بملف JSON. لإتاحتها لكل المستخدمين ضع الملف في <Ltr>src/profiles</Ltr> ثم انشر.</PageHead>
       <div className="grid items-start grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <div className="space-y-5">
-          <Card title="الأجهزة" pad={false} action={<Button size="sm" onClick={() => pick('device', NEW_DEVICE)}>جديد</Button>}><ul className="p-2">{devices.map((d) => item('device', d, `${d.manufacturer} ${d.model}`))}</ul></Card>
+          <Card title="الأجهزة" pad={false} action={<Button size="sm" onClick={() => pick('device', NEW_DEVICE)}>جديد</Button>}><ul className="p-2">{devices.map((d) => item('device', d, deviceLabel(d)))}</ul></Card>
           <Card title="الصيغ الثنائية" pad={false} action={<Button size="sm" onClick={() => pick('binary', NEW_BINARY)}>جديد</Button>}><ul className="p-2">{binaries.map((b) => item('binary', b, b.name))}</ul></Card>
         </div>
         <div className="min-w-0 space-y-5">

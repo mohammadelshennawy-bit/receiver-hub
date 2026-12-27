@@ -42,7 +42,7 @@ describe('S-Turbo وPlus وStarNet Turbo', () => {
 describe('المتابعة', () => {
   it('قبل الاختيار: الأجهزة الأساسية وما أضافه المستخدم وكل الشاشات', () => {
     const f = resolveFollowed(NO_WATCH, [...devices, { ...dev('sunplus-2507l'), id: 'mine', priority: 60 }], ['mine']);
-    expect(f.devices.map((d) => d.id)).toEqual(['truman-tm-iwatch', 'scope-s-turbo', 'scope-s-turbo-plus', 'fortec-777-plus', 'foetec-hsp-v2', 'sunplus-2507l', 'mine']);
+    expect(f.devices.map((d) => d.id)).toEqual(['sunplus-dk', 'truman-tm-iwatch', 'scope-s-turbo', 'scope-s-turbo-plus', 'fortec-777-plus', 'foetec-hsp-v2', 'sunplus-2507l', 'mine']);
     expect(followMatch(f, rec('سوفت سيناتور جودزيلا'))).toBeNull();
     expect(followMatch(f, { text: 'شاشات أي ماركة', tv: true })).toBe('exact');
   });

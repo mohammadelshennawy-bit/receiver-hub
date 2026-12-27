@@ -43,7 +43,7 @@ interface StudioState {
   onlySelected: boolean;
   /** الملف «الجديد» المفتوح بجانب «الأصلي» */
   latest: OpenedFile | null;
-  /** الجهاز المستهدف بالتصدير */
+  /** الجهاز المستهدف بالتصدير: يُحفظ بين الجلسات. null = الأنسب للملف */
   target: string | null;
   setTarget(id: string): void;
   /** القمر المعروض: يُحفظ بين الجلسات */
@@ -56,6 +56,8 @@ interface StudioState {
   close(): void;
   /** as: الناتج ملف آخر (مدمج) له مصدره وأصله، ويعيده التراجع */
   commit(label: string, next: ChannelDb, as?: { source: SourceFile; baseline: ChannelDb }): void;
+  /** خطوات متتابعة سريعة بالمفتاح نفسه تُحسب تراجعًا واحدًا */
+  commitStep(label: string, next: ChannelDb, key: string): void;
   patchChannels(label: string, ids: Set<string>, patch: Partial<Channel> | ((c: Channel) => Partial<Channel>)): void;
   undo(): void;
   redo(): void;
@@ -66,7 +68,12 @@ interface StudioState {
 const KEY = 'receiver-hub/session';
 const SCOPE_KEY = 'receiver-hub/sat';
 const savedScope = (): SatScope => { try { return localStorage.getItem(SCOPE_KEY) || 'auto'; } catch { return 'auto'; } };
+const TARGET_KEY = 'receiver-hub/target';
+const savedTarget = () => { try { return localStorage.getItem(TARGET_KEY); } catch { return null; } };
 const HISTORY = 100;
+/** آخر خطوة تحريك، لضم ما يتبعها مباشرة */
+let step: { key: string; db: ChannelDb; at: number } | null = null;
+const STEP_GAP = 1500;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 export const useStudio = create<StudioState>((set, get) => {
@@ -87,7 +94,7 @@ export const useStudio = create<StudioState>((set, get) => {
     persist();
   };
   return {
-    ready: false, source: null, baseline: null, db: null, past: [], future: [], selected: new Set(), tab: 'channels', onlySelected: false, latest: null, target: null, setTarget: (target) => set({ target }), satScope: savedScope(),
+    ready: false, source: null, baseline: null, db: null, past: [], future: [], selected: new Set(), tab: 'channels', onlySelected: false, latest: null, target: savedTarget(), setTarget(target) { set({ target }); try { localStorage.setItem(TARGET_KEY, target); } catch { /* تصفح خاص */ } }, satScope: savedScope(),
     setSatScope(satScope) { set({ satScope }); try { localStorage.setItem(SCOPE_KEY, satScope); } catch { /* تصفح خاص */ } },
     setTab: (tab, onlySelected = false) => set({ tab, onlySelected }),
     setLatest(latest) { set(latest ? { latest, tab: 'merge' } : { latest }); persist(); },
@@ -103,6 +110,12 @@ export const useStudio = create<StudioState>((set, get) => {
       if (!db || next === db) return;
       set({ db: next, ...as, past: [...past.slice(-HISTORY + 1), now(label)], future: [], selected: prune(next) });
       persist();
+    },
+    commitStep(label, next, key) {
+      const { db, commit } = get();
+      if (!db || next === db) return;
+      if (step?.key === key && step.db === db && Date.now() - step.at < STEP_GAP) { set({ db: next, future: [] }); persist(); } else commit(label, next);
+      step = { key, db: next, at: Date.now() };
     },
     patchChannels(label, ids, patch) {
       const { db, commit } = get();

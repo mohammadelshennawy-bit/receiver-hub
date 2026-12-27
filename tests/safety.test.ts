@@ -3,6 +3,7 @@ import { parseBinary } from '../src/core/binary/engine';
 import { canDownload, runSafetyGate } from '../src/core/export/safety';
 import type { ExportContext } from '../src/core/export/types';
 import { BUILTIN_DEVICES, parseProfileJson } from '../src/profiles/registry';
+import { deviceLabel, pickDevice } from '../src/profiles/pick';
 import { ADAPTER_IDS } from '../src/core/export/adapters';
 import { CRC_PROFILE, DB15, HSP, handmadeDb15 } from './helpers';
 
@@ -62,7 +63,7 @@ describe('بوابة الأمان', () => {
     const id = { chipset: '2507L', flashMB: 16, hardwareId: 'A' };
     for (const d of ['scope-s-turbo', 'scope-s-turbo-plus']) {
       const c = ctx({ device: dev(d), target: id, origin: id });
-      expect(runSafetyGate(c).level).toBe('warn');
+      expect(runSafetyGate(c).level).toBe(d === 'scope-s-turbo' ? 'pass' : 'warn'); // S-Turbo وحده جُرّب على جهاز
       const hsp = handmadeDb15(92, 32);
       expect(sev({ ...c, reference: { name: 'x', bytes: hsp, profile: HSP } }, 'format')).toBe('block');
       const ms = handmadeDb15(96);
@@ -87,5 +88,33 @@ describe('ملفات التعريف', () => {
     const r = parseProfileJson('{"id":"Bad Id","manufacturer":"Nova"}');
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.errors.join()).toMatch(/model/);
+  });
+});
+
+describe('إعداد جاهز لمجموعة أجهزة', () => {
+  const NONE = { chipset: '', flashMB: null, hardwareId: '' };
+  const dk = dev('sunplus-dk');
+  it('اختيار واحد يكفي، ويبقى الإقرار مطلوبًا', () => {
+    const c = ctx({ device: dk, target: NONE, origin: NONE });
+    const g = runSafetyGate(c);
+    expect(g.checks.filter((x) => x.severity === 'block' || x.severity === 'confirm')).toEqual([]);
+    expect(sev(c, 'group')).toBe('pass');
+    expect(canDownload(g, false, '', dk.model)).toBe(false);
+    expect(canDownload(g, true, '', dk.model)).toBe(true);
+    // بقية الأجهزة كما هي: بلا معالج يتوقف التصدير
+    expect(runSafetyGate(ctx({ target: NONE, origin: NONE })).level).toBe('block');
+  });
+  it('يرفض تركيبًا آخر: مالتي ستريم وفانيلا', () => {
+    const ms = handmadeDb15(96);
+    expect(sev(ctx({ device: dk, target: NONE, origin: NONE, db: parseBinary(DB15, ms).db, reference: { name: 'x', bytes: ms, profile: DB15 } }), 'group')).toBe('block');
+    expect(runSafetyGate(ctx({ device: dk, target: NONE, origin: NONE, reference: { name: 'x', bytes: handmadeDb15(), profile: HSP } })).result).toBeNull();
+  });
+  it('يُقترح للملف المناسب، واختيار المستخدم أولًا', () => {
+    const list = [dk, dev('truman-tm-iwatch'), dev('foetec-hsp-v2')];
+    const file = { template: handmadeDb15(), profile: DB15 };
+    expect(pickDevice(list, null, file).id).toBe('sunplus-dk');
+    expect(pickDevice(list, null, { ...file, profile: HSP }).id).not.toBe('sunplus-dk');
+    expect(pickDevice(list, 'truman-tm-iwatch', file).id).toBe('truman-tm-iwatch');
+    expect(deviceLabel(dk)).toBe('صن بلص داكى (2507-1507-1506) (DK-TV-HV-T-F-G) SunPlus');
   });
 });

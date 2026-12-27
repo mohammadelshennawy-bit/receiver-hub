@@ -1,3 +1,4 @@
+import { deviceLabel } from '../../profiles/pick';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ListChecks } from 'lucide-react';
 import { RECEIVER_BRANDS } from '../../core/brands';
@@ -64,7 +65,7 @@ export function FollowPicker({ onDone }: { onDone?: () => void }) {
       </div>
       {section('الريسيفرات', 'العدد لما يخص الموديل، ومنه ملفات القنوات المشتركة لمعالجه.', shown.map((d) => (
         <Option key={d.id} checked={w.devices.includes(d.id)} onChange={() => toggle('devices', d.id)} count={counts.device.get(d.id)}
-          title={d.id === 'sunplus-other-db15' ? 'أي ريسيفر Sunplus آخر' : <Ltr mono={false}>{d.manufacturer} {d.model}</Ltr>}
+          title={d.id === 'sunplus-other-db15' ? 'أي ريسيفر Sunplus آخر' : <bdi>{deviceLabel(d)}</bdi>}
           sub={d.variants.length ? <Ltr>{[...new Set(d.variants.map((v) => v.chipset))].join(' / ')}</Ltr> : undefined} />
       )), shown.length)}
       {section('ماركات ريسيفر كاملة', 'تشمل كل موديلات الماركة. طابق الموديل قبل تحميل أي سوفت.', brands.map((b) => (
@@ -109,7 +110,7 @@ export function FollowBar({ fresh = 0, scope = true }: { fresh?: number; scope?:
   const { showAll, setShowAll } = useApp();
   const f = useFollowed();
   const [open, setOpen] = useState(false);
-  const names = [...f.devices.map((d) => (d.id === 'sunplus-other-db15' ? 'Sunplus آخر' : `${d.manufacturer} ${d.model}`)), ...f.brands.map((b) => b.name), ...f.chipsets, ...(f.chosen ? f.tvs.map((b) => `شاشات ${b.ar}`) : ['كل الشاشات'])];
+  const names = [...f.devices.map((d) => (d.id === 'sunplus-other-db15' ? 'Sunplus آخر' : deviceLabel(d))), ...f.brands.map((b) => b.name), ...f.chipsets, ...(f.chosen ? f.tvs.map((b) => `شاشات ${b.ar}`) : ['كل الشاشات'])];
   return (
     <div className="space-y-3">
       {fresh > 0 && showAll && <Notice tone="petrol" title={`${num(fresh)} جديد يخص أجهزتك`}><button type="button" className="underline underline-offset-4" onClick={() => setShowAll(false)}>عرضها</button></Notice>}

@@ -25,6 +25,14 @@ export const deviceProfileSchema = z.object({
     flashMB: z.union([z.literal(4), z.literal(8), z.literal(16)]),
     note: z.string().optional(),
   }).strict()).default([]),
+  /**
+   * إعداد جاهز لمجموعة أجهزة تتشارك ملف القنوات نفسه، يُختار دفعة واحدة.
+   * التوافق يُفحص من تركيب الملف (حجم السجل)، فلا يُطلب معالج ولا فلاش ولا رقم هاردوير.
+   */
+  group: z.object({
+    label: z.string().min(1), chipsets: z.array(z.string()).min(1), suffixes: z.array(z.string()).default([]),
+    recordSizes: z.array(z.number().int().positive()).min(1), testedOn: z.string().optional(),
+  }).strict().optional(),
   /** أرقام البوردة/الهاردوير المؤكدة. فارغة = يجب أن يدخلها المستخدم من شاشة «معلومات الجهاز». */
   hardwareIds: z.array(z.string()).default([]),
   /** قراءات فعلية من شاشة «الإصدار» لأجهزة حقيقية */

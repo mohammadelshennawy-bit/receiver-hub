@@ -1,3 +1,4 @@
+import { deviceLabel } from '../../profiles/pick';
 import { useMemo, useState } from 'react';
 import { TV_BRANDS, TV_GUIDE, TV_UNSUPPORTED } from '../../data/tv';
 import { itemText, matchesDevice } from '../../core/follow';
@@ -28,7 +29,7 @@ export function Devices() {
             {shown.map((x) => (
               <li key={x.id}><button type="button" onClick={() => setId(x.id)} aria-pressed={x.id === d.id}
                 className={cx('w-full rounded-md border p-3 text-start', x.id === d.id ? 'border-petrol-ink bg-petrol-soft' : 'bg-surface hover:bg-petrol-soft/50')}>
-                <span className="block font-semibold"><bdi>{x.manufacturer} {x.model}</bdi></span>
+                <span className="block font-semibold"><bdi>{deviceLabel(x)}</bdi></span>
                 <span className="mt-1 flex flex-wrap items-center gap-2"><StatusBadge status={x.adapter.status} />{x.variants.length > 0 && <Ltr className="text-muted">{[...new Set(x.variants.map((v) => v.chipset))].join(' ')}</Ltr>}</span>
               </button></li>
             ))}
@@ -71,15 +72,15 @@ export function Devices() {
 
 function DeviceDetail({ d, related }: { d: DeviceProfile; related: { id: string; title: string; url: string; near: boolean }[] }) {
   const s = d.safety;
-  const chips = [...new Set(d.variants.map((v) => v.chipset))];
+  const chips = d.group ? [...d.group.chipsets, ...d.group.suffixes] : [...new Set(d.variants.map((v) => v.chipset))];
   return (
     <div className="space-y-5">
-      <Card title={<bdi>{d.manufacturer} {d.model}</bdi>} action={<StatusBadge status={d.adapter.status} />}>
+      <Card title={<bdi>{deviceLabel(d)}</bdi>} action={<StatusBadge status={d.adapter.status} />}>
         <dl className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-x-4 gap-y-2.5 max-sm:grid-cols-1 max-sm:gap-y-0 max-sm:[&_dd]:mb-2.5">
           <Row k="الشركة المصنعة"><Ltr mono={false}>{d.manufacturer}</Ltr></Row>
           <Row k="المعالج">{chips.length ? list(chips) : 'غير مؤكد من مصدر عام'}</Row>
-          <Row k="حجم الفلاش">{d.variants.length ? list([...new Set(d.variants.map((v) => `${v.flashMB}MB`))]) : 'غير محدد'}</Row>
-          <Row k="رقم الهاردوير">{list(d.hardwareIds, 'يُدخل من شاشة معلومات الجهاز')}</Row>
+          <Row k="حجم الفلاش">{d.variants.length ? list([...new Set(d.variants.map((v) => `${v.flashMB}MB`))]) : d.group ? 'غير مطلوب لملف القنوات' : 'غير محدد'}</Row>
+          <Row k="رقم الهاردوير">{d.group ? 'غير مطلوب لملف القنوات' : list(d.hardwareIds, 'يُدخل من شاشة معلومات الجهاز')}</Row>
           <Row k="نوع السوفت">{list(d.softwareFamilies)}</Row>
           <Row k="السيرفر">{d.server}</Row>
           <Row k="الريموت">{d.remote}</Row>

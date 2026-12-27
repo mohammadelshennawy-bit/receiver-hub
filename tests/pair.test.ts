@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { injectBinary } from '../src/core/binary/engine';
 import { importFile } from '../src/core/formats/import';
 import { parseJson, toJson } from '../src/core/formats/generic';
 import { runSafetyGate } from '../src/core/export/safety';
@@ -164,5 +165,20 @@ describe('جلسة الملفين', () => {
     // الدمج من جديد فوق ملف سبق دمجه لا يورّث حالات قديمة
     const again = comparePair(based, based, null);
     expect(Object.values(marks(mergePair(based, based, again, presetFor(again, 'add'), { base: 'mine', place: 'end' }).db)).filter(Boolean)).toEqual([]);
+  });
+  it('القناة التي تغيّر ترددها تأخذ الصوت الثاني من الجديد، وتحتفظ باسمها ومفضلتها', () => {
+    const open = (b: Uint8Array) => importFile('db.bin', b, BUILTIN_BINARY);
+    const a = open(demoFile()), b = open(demoNewerFile());
+    const second = (db: ChannelDb, pid: number): ChannelDb => ({ ...db, channels: db.channels.map((c) => { const bytes = c.raw!.bytes.slice(); new DataView(bytes.buffer).setUint16(72, pid, true); return { ...c, favs: pid === 111 ? 4 : 0, raw: { ...c.raw!, bytes } }; }) });
+    const x = second(a.db, 111), y = second(b.db, 222);
+    const p = comparePair(x, y, null);
+    const out = mergePair(x, y, p, presetFor(p, 'add'), { base: 'mine', place: 'end' }).db;
+    const written = open(injectBinary(a.binary!.profile, a.binary!.template, out).bytes).db;
+    const at = out.channels.findIndex((c) => c.diff?.state === 'moved');
+    const got = written.channels[at];
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(new DataView(got.raw!.bytes.slice().buffer).getUint16(72, true)).toBe(222);
+    expect([got.name, got.favs]).toEqual([out.channels[at].name, 4]);
+    expect(new DataView(written.channels.find((_, i) => !out.channels[i].diff)!.raw!.bytes.slice().buffer).getUint16(72, true)).toBe(111);
   });
 });

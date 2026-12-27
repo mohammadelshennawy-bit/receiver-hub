@@ -1,3 +1,4 @@
+import { acceptsBinary, deviceLabel, pickDevice } from '../../profiles/pick';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, Check, Search } from 'lucide-react';
 import { ACCEPTED } from '../../core/formats/import';
@@ -111,10 +112,9 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
   if (seen !== pair) { setSeen(pair); setTake(presetFor(pair, 'add')); setMode('add'); setBase('mine'); setLikeMine(false); }
 
   const devices = useMemo(() => [...followed.devices, ...allDevices(customDevices).filter((d) => !followed.devices.includes(d))], [customDevices, followed]);
-  const device = devices.find((d) => d.id === target) ?? devices[0];
+  const device = pickDevice(devices, target, original.source.binary);
   const baseFile = base === 'latest' ? latest : original;
-  const accepted = device.adapter.binaryProfiles;
-  const fits = (f: OpenedFile) => !!f.source.binary && (!accepted.length || accepted.includes(f.source.binary.profile.id));
+  const fits = (f: OpenedFile) => acceptsBinary(device, f.source.binary);
 
   const result = useMemo(() => (tv ? null : mergePair(mine, latest.db, pair, take, {
     base, place, likeMine, flags, elsewhere: elsewhere && !likeMine, mark: marking && mark.text ? (name) => addMark(name, mark, nameField(baseFile.source)) : undefined,
@@ -240,7 +240,7 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
           {!tv && mode === 'custom' && <Notice tone="petrol">اختيارك اليدوي من الجدول، {likeMine ? 'والترتيب من الأصلي' : `والترتيب والمفضلات من ${base === 'mine' ? 'الأصلي' : 'الجديد'}`}. اختيار أي طريقة أعلاه يلغيه.</Notice>}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <Field label={likeMine ? 'مكان القنوات غير الموجودة في الأصلي' : 'مكان القنوات المضافة'}><select className="field" value={place} onChange={(e) => setPlace(e.target.value as 'end' | 'category')}><option value="end">في نهاية القائمة</option><option value="category">بجوار قنوات فئتها</option></select></Field>
-            {!tv && <Field label="الجهاز المستهدف"><select className="field" value={device.id} onChange={(e) => setTarget(e.target.value)}>{devices.map((d) => <option key={d.id} value={d.id}>{d.manufacturer} {d.model}</option>)}</select></Field>}
+            {!tv && <Field label="الجهاز المستهدف"><select className="field" value={device.id} onChange={(e) => setTarget(e.target.value)}>{devices.map((d) => <option key={d.id} value={d.id}>{deviceLabel(d)}</option>)}</select></Field>}
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-1">
             {(!tv || latest.source.tv!.caps.rename) && <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="size-4 accent-petrol-ink" checked={marking} onChange={(e) => setMarking(e.target.checked)} />تمييز القنوات الجديدة برمز {marking && <bdi className="font-semibold">{mark.text}</bdi>}</label>}

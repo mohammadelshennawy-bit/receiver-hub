@@ -91,7 +91,8 @@ export function runSafetyGate(ctx: ExportContext): GateResult {
     const level = checks.reduce<Severity>((m, c) => (RANK.indexOf(c.severity) > RANK.indexOf(m) ? c.severity : m), 'pass');
     return { checks, result: level === 'block' ? null : result, level };
   };
-  checks.push(...identityChecks(ctx));
+  const group = ctx.device.group;
+  if (!group) checks.push(...identityChecks(ctx));
 
   const ref = ctx.reference;
   if (!ref) { add('reference', 'block', 'لا يوجد ملف مرجعي', 'ارفع ملف القنوات المستخرج من الجهاز المستهدف. لا يُبنى أي ملف ثنائي من الصفر.'); return done(null); }
@@ -105,6 +106,11 @@ export function runSafetyGate(ctx: ExportContext): GateResult {
   try {
     const { info } = parseBinary(ref.profile, ref.bytes);
     add('format', 'pass', 'صيغة الملف المرجعي', `${ref.profile.name}، ${info.recordLabel}`);
+    if (group && !group.recordSizes.includes(info.recordSize)) {
+      add('group', 'block', 'الملف ليس من نوع هذا الإعداد', `${group.label} يقبل ملفات Normal DK-OTP فقط، وهذا الملف ${info.recordLabel}. اختر موديل جهازك بدلًا منه.`);
+      return done(null);
+    }
+    if (group) add('group', 'pass', 'الإعداد مناسب للملف', `تركيب الملف هو المشترك بين معالجات ${group.chipsets.join(' و')}.`);
     if (!info.recordKnown) add('record', 'confirm', 'نسخة غير موثقة من الصيغة', `حجم السجل ${info.recordSize} بايت غير موجود في المراجع. البايتات الإضافية تُنقل كما هي.`);
     if (!roundTripProof(ctx)) { add('roundtrip', 'block', 'فشل اختبار الدوران', 'إعادة كتابة المرجع دون تعديل لم تُعطِ الملف نفسه.'); return done(null); }
     add('roundtrip', 'pass', 'اختبار الدوران ناجح', 'إعادة كتابة المرجع دون تعديل تطابقه بايتًا ببايت.');
@@ -135,7 +141,8 @@ export function runSafetyGate(ctx: ExportContext): GateResult {
     if (noPid) add('pids', 'warn', `${noPid} قناة بلا PID`, 'أُضيفت من مصدر لا يحمل PID، وتحتاج بحثًا على ترددها من الجهاز.');
     const dangling = ctx.db.channels.filter((c) => !c.tpId).length;
     if (dangling) add('dangling', 'warn', `${dangling} قناة بلا تردد`, 'موجودة هكذا في الملف الأصلي. يمكن حذفها من أداة التنظيف.');
-    if (!ctx.device.adapter.hardwareTested) add('hardware', 'warn', 'لم يُختبر على جهاز فعلي', 'التحقق تم على مستوى الملف. احتفظ بنسخة الأصل على فلاشة USB قبل التجربة.');
+    if (group?.testedOn) add('hardware', 'warn', `جُرِّب على ${group.testedOn}`, 'على معالج آخر من المجموعة لم يُجرَّب بعد. احتفظ بنسخة من قنوات الجهاز على فلاشة USB قبل التحميل.');
+    else if (!ctx.device.adapter.hardwareTested) add('hardware', 'warn', 'لم يُختبر على جهاز فعلي', 'التحقق تم على مستوى الملف. احتفظ بنسخة الأصل على فلاشة USB قبل التجربة.');
     return done(res);
   } catch (e) {
     add('error', 'block', 'تعذّر إنشاء الملف', (e as Error).message);

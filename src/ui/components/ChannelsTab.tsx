@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
-import { EyeOff, GripVertical, Lock, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, EyeOff, GripVertical, Lock, Search } from 'lucide-react';
 import { CATEGORIES, classify, isForeign, normName, type Category } from '../../core/ops/classify';
 import { findIssues, ISSUE_LABEL, removeDuplicates, type Issue } from '../../core/ops/cleanup';
-import { moveBefore, moveToNumber, ORDER_TEMPLATES, smartOrder } from '../../core/ops/order';
+import { moveBefore, moveStep, moveToNumber, ORDER_TEMPLATES, smartOrder } from '../../core/ops/order';
 import { channelsInScope } from '../../core/ops/satellites';
 import { indexDb, qualityOf, type Channel, type ChannelDb } from '../../core/schema';
 import { ARABIC_NAMES } from '../../data/demo';
@@ -32,7 +32,7 @@ function useCategories(db: ChannelDb) {
 
 export function ChannelsTab() {
   const ROW = useRowHeight(28);
-  const { db: maybe, selected, select, commit, patchChannels, source, onlySelected, satScope, setSatScope } = useStudio();
+  const { db: maybe, selected, select, commit, commitStep, patchChannels, source, onlySelected, satScope, setSatScope } = useStudio();
   const db = maybe!;
   const [f, setF] = useState<Filters>({ ...NO_FILTER, only: onlySelected });
   const caps = source?.tv?.caps;
@@ -109,6 +109,37 @@ export function ChannelsTab() {
     rangeExtractor: (r) => { const base = defaultRangeExtractor(r); return dragRow >= 0 && !base.includes(dragRow) ? [...base, dragRow].sort((a, b) => a - b) : base; },
   });
   useEffect(() => { v.measure(); }, [ROW, v]);
+  // تحريك المحدد خطوة أو أكثر، مع إبقائه ظاهرًا
+  const follow = useRef<{ id: string } | null>(null);
+  const nudge = useCallback((ids: Set<string>, up: boolean, steps = 1) => {
+    let channels = db.channels, view = rows;
+    for (let i = 0; i < steps; i++) {
+      const next = moveStep(channels, ids, up, view);
+      if (next === channels) break;
+      const shown = new Set(rows.map((r) => r.id));
+      channels = next; view = next.filter((c) => shown.has(c.id));
+    }
+    if (channels === db.channels) return;
+    const moved = view.filter((c) => ids.has(c.id));
+    follow.current = up ? moved[0] : moved.at(-1)!;
+    commitStep(`تحريك ${channelsText(moved.length)}`, { ...db, channels }, [...ids].join());
+  }, [db, rows, commitStep]);
+  useEffect(() => {
+    if (!follow.current) return;
+    const at = rows.findIndex((r) => r.id === follow.current!.id);
+    follow.current = null;
+    if (at >= 0) v.scrollToIndex(at, { align: 'auto' });
+  }, [rows, v]);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !selected.size) return;
+      if ((e.target as HTMLElement).closest('input:not([type=checkbox]), textarea, select, dialog')) return;
+      e.preventDefault();
+      nudge(selected, e.key === 'ArrowUp', e.shiftKey ? 10 : 1);
+    };
+    addEventListener('keydown', on);
+    return () => removeEventListener('keydown', on);
+  }, [nudge, selected]);
   const auto = useRef(0);
   const pointerY = useRef(0);
   const indexAt = () => {
@@ -197,8 +228,7 @@ export function ChannelsTab() {
                     <button type="button" aria-label={`سحب ${c.name}`} className="grid h-full cursor-grab touch-none tiny:hidden place-items-center text-muted active:cursor-grabbing"
                       onPointerDown={(e) => startDrag(e, c.id)} onPointerMove={moveDrag} onPointerUp={() => endDrag(true)} onPointerCancel={() => endDrag(false)}
                       onKeyDown={(e) => {
-                        const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
-                        if (d) { e.preventDefault(); commit('نقل قناة واحدة', { ...db, channels: moveToNumber(db.channels, new Set([c.id]), Math.max(1, numbers.get(c.id)! + d)) }); }
+                        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudge(on ? selected : new Set([c.id]), e.key === 'ArrowUp', e.shiftKey ? 10 : 1); }
                       }}><GripVertical className="size-4" /></button>
                     <input type="checkbox" aria-label={`تحديد ${c.name}`} className="size-4 justify-self-center accent-petrol-ink" checked={on} onChange={() => undefined} onClick={(e) => toggle(c.id, e.shiftKey)} />
                     <span className="font-mono text-[0.8125rem] text-muted tabular-nums">{numbers.get(c.id)}</span>
@@ -225,12 +255,13 @@ export function ChannelsTab() {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-sunken px-3 py-2 text-[0.8125rem] text-muted">
-            <span>{filtered ? `${num(rows.length)} من ${num(db.channels.length)}` : channelsText(db.channels.length)}{selected.size > 0 && `، المحدد ${num(selected.size)}`}</span>
+            <span className="flex flex-wrap items-center gap-2">{filtered ? `${num(rows.length)} من ${num(db.channels.length)}` : channelsText(db.channels.length)}{selected.size > 0 && `، المحدد ${num(selected.size)}`}
+              {selected.size > 0 && <MoveButtons nudge={(up) => nudge(selected, up)} />}</span>
             {issues.size > 0 && <button type="button" className="underline underline-offset-4" onClick={() => setDialog('clean')}>{channelsText(issues.size)} تحتاج مراجعة</button>}
           </div>
         </div>
       </div>
-      <SidePanel openOrder={() => setDialog('order')} openClean={() => setDialog('clean')} openFavs={() => setDialog('favs')} remove={remove} favCount={favCount} />
+      <SidePanel openOrder={() => setDialog('order')} openClean={() => setDialog('clean')} openFavs={() => setDialog('favs')} remove={remove} favCount={favCount} nudge={(up) => nudge(selected, up)} />
       {dialog === 'order' && <OrderDialog onClose={() => setDialog(null)} />}
       {dialog === 'clean' && <CleanDialog issues={issues} onClose={() => setDialog(null)} show={(i) => { setF({ ...NO_FILTER, issue: i }); setDialog(null); }} />}
       {dialog === 'favs' && <FavNames count={favCount} onClose={() => setDialog(null)} />}
@@ -246,7 +277,14 @@ function NameInput({ value, onDone }: { value: string; onDone: (v: string | null
     onBlur={() => finish(v.trim())} onKeyDown={(e) => { if (e.key === 'Enter') finish(v.trim()); if (e.key === 'Escape') { e.stopPropagation(); finish(null); } }} />;
 }
 
-function SidePanel({ openOrder, openClean, openFavs, remove, favCount }: { openOrder: () => void; openClean: () => void; openFavs: () => void; remove: () => void; favCount: number }) {
+const MoveButtons = ({ nudge, disabled, className }: { nudge: (up: boolean) => void; disabled?: boolean; className?: string }) => (
+  <span role="group" aria-label="تحريك المحدد" className="flex gap-1.5">
+    <Button size="sm" className={className} disabled={disabled} title="سهم لأعلى. مع Shift: عشر خطوات" onClick={() => nudge(true)}><ArrowUp className="size-4" aria-hidden />لأعلى</Button>
+    <Button size="sm" className={className} disabled={disabled} title="سهم لأسفل. مع Shift: عشر خطوات" onClick={() => nudge(false)}><ArrowDown className="size-4" aria-hidden />لأسفل</Button>
+  </span>
+);
+
+function SidePanel({ openOrder, openClean, openFavs, remove, favCount, nudge }: { nudge: (up: boolean) => void; openOrder: () => void; openClean: () => void; openFavs: () => void; remove: () => void; favCount: number }) {
   const { db: maybe, selected, commit, patchChannels, source, satScope } = useStudio();
   const db = maybe!;
   const [to, setTo] = useState('');
@@ -270,6 +308,7 @@ function SidePanel({ openOrder, openClean, openFavs, remove, favCount }: { openO
     <aside className="space-y-4">
       <Card title={n ? `المحدد: ${channelsText(n)}` : 'لم تحدد قنوات'}>
         <div className="space-y-4">
+          <div><MoveButtons nudge={nudge} disabled={!n} className="min-h-10! flex-1" /><p className="mt-1 text-[0.8125rem] text-muted">{n ? 'أو بأسهم الكيبورد ↑ ↓، ومع Shift عشر خطوات.' : 'حدد قناة أو أكثر لتحريكها.'}</p></div>
           <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); const k = Number(to); if (n && k >= 1) commit(`نقل ${channelsText(n)} إلى ${k}`, { ...db, channels: moveToNumber(db.channels, selected, k) }); }}>
             <div className="flex-1"><Field label="نقل المحدد ليبدأ من رقم"><input className="field" inputMode="numeric" dir="ltr" value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ''))} disabled={!n} /></Field></div>
             <Button type="submit" disabled={!n || !Number(to)}>نقل</Button>

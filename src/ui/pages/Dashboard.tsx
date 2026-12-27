@@ -1,3 +1,4 @@
+import { deviceLabel } from '../../profiles/pick';
 import { useMemo } from 'react';
 import { followMatch, followUpdate, itemText, matchesDevice, matchesTv } from '../../core/follow';
 import { useApp, useFollowed } from '../../store/app';
@@ -54,7 +55,7 @@ function MyDevices() {
     ];
     const row = (name: string, mine: typeof all) => ({ name, n: mine.length, last: mine.reduce((m, x) => ((x.date ?? '') > m ? x.date! : m), '') });
     return [
-      ...f.devices.map((d) => row(`${d.manufacturer} ${d.model}`, all.filter((e) => !e.tv && matchesDevice(d, e.text, e.channels) === 'exact'))),
+      ...f.devices.map((d) => row(deviceLabel(d), all.filter((e) => !e.tv && matchesDevice(d, e.text, e.channels) === 'exact'))),
       ...f.brands.map((b) => row(b.name, all.filter((e) => !e.tv && b.re.test(e.text)))),
       ...f.chipsets.map((c) => row(c, all.filter((e) => e.chipset === c))),
       ...(f.chosen ? f.tvs.map((b) => row(`شاشات ${b.ar}`, all.filter((e) => e.tv && matchesTv(b, e.text)))) : [row('كل الشاشات', all.filter((e) => e.tv))]),

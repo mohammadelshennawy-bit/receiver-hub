@@ -57,6 +57,27 @@ export function moveToNumber(channels: Channel[], ids: Set<string>, number: numb
   return [...lists.tv, ...lists.radio];
 }
 
+/**
+ * خطوة واحدة لأعلى أو لأسفل للقنوات المحددة، مع بقاء المتجاورة معًا.
+ * ‎`shown`‎: القنوات المعروضة بترتيبها؛ مع فلتر مفعّل تتخطى القناة جارتها الظاهرة. يعيد المصفوفة نفسها إن بلغت الطرف.
+ */
+export function moveStep(channels: Channel[], ids: Set<string>, up: boolean, shown: Channel[] = channels): Channel[] {
+  let out = channels;
+  for (const kind of ['tv', 'radio'] as const) {
+    const list = shown.filter((c) => c.kind === kind);
+    if (!up) list.reverse();
+    for (let i = 1; i < list.length; i++) {
+      if (!ids.has(list[i].id) || ids.has(list[i - 1].id)) continue;
+      const [c, near] = [list[i], list[i - 1]];
+      if (out === channels) out = [...channels];
+      out.splice(out.indexOf(c), 1);
+      out.splice(out.indexOf(near) + (up ? 0 : 1), 0, c);
+      list[i] = near; list[i - 1] = c;
+    }
+  }
+  return out;
+}
+
 /** إسقاط بالسحب: يضع المجموعة قبل القناة beforeId (أو في النهاية عند null). */
 export function moveBefore(channels: Channel[], ids: Set<string>, beforeId: string | null): Channel[] {
   if (beforeId && ids.has(beforeId)) {

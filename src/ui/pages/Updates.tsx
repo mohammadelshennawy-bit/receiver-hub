@@ -1,3 +1,4 @@
+import { deviceLabel } from '../../profiles/pick';
 import { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { followUpdate, itemText, matchesDevice, type Match } from '../../core/follow';
@@ -74,7 +75,7 @@ export function Updates() {
     for (const d of devices) {
       const mine = rows.filter((i) => matchesDevice(d, itemText(i)) === 'exact');
       mine.forEach((i) => left.delete(i));
-      out.push({ key: d.id, title: `${d.manufacturer} ${d.model}`, rows: mine });
+      out.push({ key: d.id, title: deviceLabel(d), rows: mine });
     }
     const rest = new Map<string, UpdateItem[]>();
     for (const i of left) { const k = i.brand ? (!showAll && match.get(i.id) === 'near' ? `${i.brand}، موديلات أخرى` : i.brand) : (i.chipset ? `Sunplus ${i.chipset}` : 'غير محدد'); rest.set(k, [...(rest.get(k) ?? []), i]); }

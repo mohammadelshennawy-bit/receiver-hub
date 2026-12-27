@@ -1,3 +1,4 @@
+import { deviceLabel } from '../../profiles/pick';
 import { useMemo, useRef, useState } from 'react';
 import { ExternalLink, FolderOpen, GitCompareArrows, Search } from 'lucide-react';
 import { ACCEPTED } from '../../core/formats/import';
@@ -68,7 +69,7 @@ export function Files() {
       <Card>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           <div className="col-span-2 md:col-span-3 xl:col-span-1"><Field label="بحث باسم الجهاز"><span className="relative block"><Search className="absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden /><input className="field ps-8!" value={q} onChange={(e) => change(setQ)(e.target.value)} placeholder="مثل: ترومان أو HSP V2" /></span></Field></div>
-          <Field label="الريسيفر"><select className="field" value={device} onChange={(e) => change(setDevice)(e.target.value)}><option value="">الكل</option>{devices.map((d) => <option key={d.id} value={d.id}>{d.manufacturer} {d.model}</option>)}</select></Field>
+          <Field label="الريسيفر"><select className="field" value={device} onChange={(e) => change(setDevice)(e.target.value)}><option value="">الكل</option>{devices.map((d) => <option key={d.id} value={d.id}>{deviceLabel(d)}</option>)}</select></Field>
           <Field label="النوع"><select className="field" value={group} onChange={(e) => change(setGroup)(e.target.value)}><option value="">الكل</option><option value="open">متوقع فتحها في المحرر</option><option value="tv">شاشات</option><option value="mine">نزّلتها من قبل</option><optgroup label="المعالج">{Object.entries(GROUP).filter(([k]) => all.some((e) => e.group === k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</optgroup></select></Field>
           <Field label="المصدر"><select className="field" value={source} onChange={(e) => change(setSource)(e.target.value)}><option value="">كل المصادر</option>{sources.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
           <Field label="الترتيب"><select className="field" value={sort} onChange={(e) => setSort(e.target.value as 'date' | 'name')}><option value="date">الأحدث أولًا</option><option value="name">بالاسم</option></select></Field>

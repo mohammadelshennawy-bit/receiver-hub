@@ -189,7 +189,9 @@ export function applyMerge(mine: ChannelDb, latest: ChannelDb, diff: Diff, sel: 
     const m = moves.get(c.id);
     if (!m) return c;
     const l = m.latest;
-    return { ...c, tpId: ensureTp(m.to), sid: l.sid || c.sid, tsid: l.tsid, onid: l.onid, vpid: l.vpid, apid: l.apid, pcr: l.pcr, pmt: l.pmt, codec: l.codec, scrambled: l.scrambled };
+    // السجل الخام يحمل ما لا يعرفه المخطط (الصوت الثاني ونوع الصوت)، فيتبع القناة إلى ترددها الجديد
+    const raw = l.raw && c.raw && l.raw.format === c.raw.format && l.raw.bytes.length === c.raw.bytes.length ? l.raw : c.raw;
+    return { ...c, raw, tpId: ensureTp(m.to), sid: l.sid || c.sid, tsid: l.tsid, onid: l.onid, vpid: l.vpid, apid: l.apid, pcr: l.pcr, pmt: l.pmt, codec: l.codec, scrambled: l.scrambled };
   });
   const goneTps = sel.removeTpIds ?? new Set<string>();
   const kept = channels.filter((c) => !sel.removeChannelIds?.has(c.id) && !(c.tpId && goneTps.has(c.tpId)));
