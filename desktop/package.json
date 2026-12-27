@@ -1,14 +1,15 @@
 {
   "name": "receiver-hub-desktop",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "مركز الريسيفر: نسخة ويندوز",
-  "author": "Receiver Hub",
+  "author": "Mishkat Apps",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
     "smoke": "node smoke.mjs",
-    "build": "electron-builder --win --x64 --publish never"
+    "build": "electron-builder --win --x64 --publish never",
+    "update-test": "node update-test.mjs"
   },
   "build": {
     "appId": "receiverhub.desktop",
@@ -19,6 +20,7 @@
     ],
     "files": [
       "main.cjs",
+      "preload.cjs",
       {
         "from": "../dist",
         "to": "dist"
@@ -32,7 +34,7 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
-      "artifactName": "Receiver-Hub-Setup-${version}.${ext}",
+      "artifactName": "Receiver-Hub-Setup.${ext}",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
@@ -44,11 +46,20 @@
       ],
       "language": "1025",
       "deleteAppDataOnUninstall": false
+    },
+    "copyright": "مشكاة · برمجيات نافعة للهاتف والحاسب",
+    "publish": {
+      "provider": "github",
+      "owner": "mohammadelshennawy-bit",
+      "repo": "receiver-hub"
     }
   },
   "devDependencies": {
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "playwright-core": "^1.66.1"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

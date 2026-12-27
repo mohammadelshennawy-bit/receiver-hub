@@ -6,6 +6,7 @@ import { useStudio } from '../store/studio';
 import { useFolder } from '../store/folder';
 import { FolderButton, FolderPrompt, FolderSettings } from './components/Folder';
 import { LookSettings } from './components/LookSettings';
+import { Mishkat, UpdateBar } from './components/Mishkat';
 import { cx } from './components/ui';
 import { Dashboard } from './pages/Dashboard';
 import { Devices } from './pages/Devices';
@@ -72,9 +73,14 @@ export function App() {
           })}
         </nav>
         <FolderButton onClick={() => setFolder(true)} className="mx-3 mt-auto flex min-h-10 min-w-0 shrink-0 items-center gap-2.5 rounded-md px-3 text-start font-medium text-white/85 hover:bg-white/12 hover:text-white focus-visible:outline-white max-lg:hidden" />
-        <button type="button" onClick={() => setLook(true)} className="mx-3 mb-4 flex min-h-10 shrink-0 items-center gap-2.5 rounded-md px-3 font-medium text-white/85 hover:bg-white/12 hover:text-white focus-visible:outline-white max-lg:hidden"><Palette className="size-[1.125rem]" aria-hidden />المظهر والخط</button>
+        <button type="button" onClick={() => setLook(true)} className="mx-3 flex min-h-10 shrink-0 items-center gap-2.5 rounded-md px-3 font-medium text-white/85 hover:bg-white/12 hover:text-white focus-visible:outline-white max-lg:hidden"><Palette className="size-[1.125rem]" aria-hidden />المظهر والخط</button>
+        <Mishkat className="mx-3 mt-2 mb-4 shrink-0 border-t border-white/20 px-1 pt-3 text-white hover:bg-white/12 focus-visible:outline-white max-lg:hidden" />
       </aside>
-      <main className="mx-auto w-full max-w-[1500px] min-w-0 p-4 lg:p-6"><View /></main>
+      <main className="mx-auto w-full max-w-[1500px] min-w-0 p-4 lg:p-6">
+        <View />
+        <footer className="mt-8 border-t pt-4 lg:hidden"><Mishkat className="w-fit" /></footer>
+      </main>
+      <UpdateBar />
       <FolderPrompt />
       {folder && <FolderSettings onClose={() => setFolder(false)} />}
       {look && <LookSettings onClose={() => setLook(false)} />}

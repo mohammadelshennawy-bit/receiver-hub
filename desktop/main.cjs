@@ -1,5 +1,6 @@
 // نسخة ويندوز: تعرض نفس واجهة الموقع (dist) من الجهاز، وتجلب بيانات الرصد من GitHub عند توفر الإنترنت.
-const { app, BrowserWindow, Menu, net, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -55,19 +56,46 @@ function onDownload(_event, item) {
   item.once('done', (_e, state) => { if (state === 'completed' && !process.env.RECEIVER_HUB_PROFILE) shell.showItemInFolder(target); });
 }
 
+/**
+ * البرنامج يحدّث نفسه من GitHub Releases: ينزّل النسخة الجديدة في الخلفية، ويثبّتها عند الإغلاق،
+ * أو فورًا إذا ضغط المستخدم «تحديث الآن» في الشريط الذي تعرضه الواجهة.
+ */
+let updateReady = null;
+function startUpdates() {
+  if (!app.isPackaged) return;
+  autoUpdater.on('error', (e) => console.warn('update:', e.message)); // لا إنترنت أو GitHub مشغول: يُعاد لاحقًا
+  autoUpdater.on('update-downloaded', ({ version }) => {
+    updateReady = version;
+    for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update-ready', version);
+  });
+  const check = () => { if (!updateReady) autoUpdater.checkForUpdates().catch(() => undefined); };
+  check();
+  setInterval(check, 4 * 60 * 60_000);
+}
+const ours = (e) => String(e.senderFrame?.url ?? '').startsWith(`${ORIGIN}/`);
+ipcMain.on('app-version', (e) => { e.returnValue = ours(e) ? app.getVersion() : ''; });
+ipcMain.handle('update-state', (e) => (ours(e) ? updateReady : null));
+ipcMain.on('update-install', (e) => { if (ours(e) && updateReady) autoUpdater.quitAndInstall(true, true); });
+
+/** بيانات الإصدارات السابقة: لكل إصدار مجلده، ولا حاجة للقديم بعد التحديث. */
+function dropOldData() {
+  const dir = app.getPath('userData');
+  try { for (const n of fs.readdirSync(dir)) if (/^data-\d/.test(n) && n !== `data-${app.getVersion()}`) fs.rmSync(path.join(dir, n), { recursive: true, force: true }); } catch { /* تُحذف في مرة قادمة */ }
+}
+
 const MENU = Menu.buildFromTemplate([
   { label: 'عرض', submenu: [
     { label: 'تحديث', role: 'reload' }, { type: 'separator' },
     { label: 'تكبير', role: 'zoomIn', accelerator: 'CommandOrControl+=' }, { label: 'تصغير', role: 'zoomOut' }, { label: 'الحجم الأصلي', role: 'resetZoom' },
     { type: 'separator' }, { label: 'ملء الشاشة', role: 'togglefullscreen' },
   ] },
-  { label: 'البرنامج', submenu: [{ label: `الإصدار ${app.getVersion()}`, enabled: false }, { label: 'خروج', role: 'quit' }] },
+  { label: 'البرنامج', submenu: [{ label: 'مشكاة · برمجيات نافعة للهاتف والحاسب', click: () => openOutside('https://mishkatapps.github.io') }, { label: `الإصدار ${app.getVersion()}`, enabled: false }, { label: 'خروج', role: 'quit' }] },
 ]);
 
 function createWindow() {
   const win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 380, minHeight: 560, show: false, autoHideMenuBar: true, backgroundColor: '#eef2f3', title: 'مركز الريسيفر', icon: path.join(__dirname, 'build', 'icon.ico'),
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
   win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
@@ -93,5 +121,7 @@ else {
     s.on('will-download', onDownload);
     Menu.setApplicationMenu(MENU);
     createWindow();
+    dropOldData();
+    startUpdates();
   });
 }

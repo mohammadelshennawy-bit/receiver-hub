@@ -1,12 +1,13 @@
 name: Windows
-# يبني برنامج ويندوز، ويثبّته على جهاز GitHub، ويتأكد من اختصار سطح المكتب، ثم يشغّله
+# يبني برنامج ويندوز، ويثبّته على جهاز GitHub، ويتأكد من اختصار سطح المكتب، ثم يجرّب تحديثه لنفسه،
+# وعلى main ينشر النسخة في Releases ليحدّث كل برنامج مثبّت نفسه منها
 on:
   workflow_dispatch:
   push:
     branches: [main, 'claude/windows-*']
-    paths: ['desktop/**', 'src/**', 'index.html', 'package-lock.json', '.github/workflows/windows.yml']
+    paths: ['desktop/**', 'src/**', 'public/*', 'index.html', 'package-lock.json', '.github/workflows/windows.yml']
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
@@ -23,12 +24,22 @@ jobs:
       - run: npm run build
       - run: npm ci
         working-directory: desktop
-      - run: npm run build
+      # رقم أعلى مع كل بناء: به يعرف البرنامج المثبّت أن هناك نسخة أحدث
+      - name: Build an older version to update from
         working-directory: desktop
+        run: |
+          npm version 1.0.1 --no-git-tag-version --allow-same-version
+          npm run build
+          Move-Item release release-old
+      - name: Build the release
+        working-directory: desktop
+        run: |
+          npm version "1.1.${{ github.run_number }}" --no-git-tag-version
+          npm run build
       - name: Install and check the desktop shortcut
         shell: pwsh
         run: |
-          $setup = (Get-ChildItem desktop/release/Receiver-Hub-Setup-*.exe)[0]
+          $setup = Get-Item desktop/release-old/Receiver-Hub-Setup.exe
           $p = Start-Process $setup.FullName -ArgumentList '/S' -PassThru
           if (-not $p.WaitForExit(180000)) { throw 'installer did not finish' }
           # WScript.Shell لا يقرأ الأسماء العربية هنا
@@ -41,7 +52,11 @@ jobs:
           if ($lnk.Name -ne 'مركز الريسيفر') { throw "unexpected shortcut name: $($lnk.Name)" }
           if (-not (Test-Path $lnk.Target)) { throw 'shortcut target is missing' }
           "APP_EXE=$($lnk.Target)" >> $env:GITHUB_ENV
-      - name: Run the installed app
+      - name: The installed app updates itself
+        working-directory: desktop
+        timeout-minutes: 8
+        run: node update-test.mjs "$env:APP_EXE" release "1.1.${{ github.run_number }}"
+      - name: Run the updated app
         working-directory: desktop
         timeout-minutes: 5
         shell: pwsh
@@ -50,4 +65,11 @@ jobs:
         if: always()
         with: { name: checks, path: 'desktop/smoke-*.png', if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
-        with: { name: Receiver-Hub-Setup, path: 'desktop/release/Receiver-Hub-Setup-*.exe', if-no-files-found: error, compression-level: 0 }
+        with: { name: Receiver-Hub-Setup, path: 'desktop/release/Receiver-Hub-Setup.exe', if-no-files-found: error, compression-level: 0 }
+      - name: Publish the release
+        if: github.ref == 'refs/heads/main'
+        working-directory: desktop/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.1.${{ github.run_number }}" Receiver-Hub-Setup.exe Receiver-Hub-Setup.exe.blockmap latest.yml --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "مركز الريسيفر 1.1.${{ github.run_number }}" --notes "نسخة ويندوز 10 و11 (64 بت). البرنامج المثبّت يحدّث نفسه إليها."
