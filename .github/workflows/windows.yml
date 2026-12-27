@@ -31,11 +31,16 @@ jobs:
           $setup = (Get-ChildItem desktop/release/Receiver-Hub-Setup-*.exe)[0]
           $p = Start-Process $setup.FullName -ArgumentList '/S' -PassThru
           if (-not $p.WaitForExit(180000)) { throw 'installer did not finish' }
-          $lnk = Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter '*.lnk' | ForEach-Object { (New-Object -ComObject WScript.Shell).CreateShortcut($_.FullName) } | Where-Object { $_.TargetPath -like '*Receiver Hub.exe' }
+          # WScript.Shell لا يقرأ الأسماء العربية هنا
+          $desk = [Environment]::GetFolderPath('Desktop')
+          $folder = (New-Object -ComObject Shell.Application).Namespace($desk)
+          $links = Get-ChildItem $desk -Filter '*.lnk' | ForEach-Object { [pscustomobject]@{ Name = $_.BaseName; Target = $folder.ParseName($_.Name).GetLink.Path } }
+          $links | Format-List | Out-String | Write-Host
+          $lnk = $links | Where-Object { $_.Target -like '*Receiver Hub.exe' }
           if (-not $lnk) { throw 'no desktop shortcut' }
-          Write-Host "shortcut -> $($lnk.TargetPath), icon $($lnk.IconLocation)"
-          if (-not (Test-Path $lnk.TargetPath)) { throw 'shortcut target is missing' }
-          "APP_EXE=$($lnk.TargetPath)" >> $env:GITHUB_ENV
+          if ($lnk.Name -ne 'مركز الريسيفر') { throw "unexpected shortcut name: $($lnk.Name)" }
+          if (-not (Test-Path $lnk.Target)) { throw 'shortcut target is missing' }
+          "APP_EXE=$($lnk.Target)" >> $env:GITHUB_ENV
       - name: Run the installed app
         working-directory: desktop
         timeout-minutes: 5
