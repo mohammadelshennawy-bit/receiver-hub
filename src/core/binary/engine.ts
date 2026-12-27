@@ -1,4 +1,4 @@
-import { sharedAudio } from './audio';
+import { copyShared } from './siblings';
 import { concatBytes, equalBytes, intSize, readInt, writeInt } from '../bytes';
 import { checksum } from '../checksum';
 import { decodeDvbField, encodeDvbField } from '../encoding';
@@ -257,9 +257,12 @@ export function injectBinary(p: BinaryProfile, template: Uint8Array, db: Channel
   const tpIndex = new Map(db.transponders.map((t, i) => [t.id, i]));
 
   const satRecords = db.satellites.map((s) => {
-    const { rec, fromRaw } = base(s.raw, p.satellite.size, p.satellite.init);
+    // قمر من ملف بصيغة أخرى: إعدادات الطبق وLNB تؤخذ من القمر نفسه في ملف الجهاز
+    const own = s.raw?.format === p.id || !s.position ? undefined : ref.db.satellites.find((x) => Math.abs(x.position - s.position) <= 0.5);
+    const { rec, fromRaw } = base(own?.raw ?? s.raw, p.satellite.size, p.satellite.init);
+    if (!fromRaw) copyShared('satellite', s.raw, p.id, rec);
     const f = p.satellite.fields;
-    const changed = patch<SatValues>(fromRaw ? readSat(rec, p) : null, { name: s.name, position: s.position, lnbLow: s.lnbLow, lnbHigh: s.lnbHigh }, {
+    const changed = patch<SatValues>(fromRaw ? readSat(rec, p) : null, { name: s.name, position: s.position, lnbLow: own ? own.lnbLow : s.lnbLow, lnbHigh: own ? own.lnbHigh : s.lnbHigh }, {
       name: (v) => writeText(rec, f.name, v),
       position: (v) => { set(rec, f.position, p, Math.abs(v)); if (f.west) set(rec, f.west, p, v < 0 ? 1 : 0); },
       ...(f.lnbLow && { lnbLow: (v: number | undefined) => set(rec, f.lnbLow!, p, v!) }),
@@ -271,6 +274,7 @@ export function injectBinary(p: BinaryProfile, template: Uint8Array, db: Channel
 
   const tpRecords = db.transponders.map((t) => {
     const { rec, fromRaw } = base(t.raw, p.transponder.size, p.transponder.init);
+    if (!fromRaw) copyShared('transponder', t.raw, p.id, rec);
     const f = p.transponder.fields;
     const before = fromRaw ? readTp(rec, p) : null;
     const sat = satIndex.get(t.satId);
@@ -290,8 +294,7 @@ export function injectBinary(p: BinaryProfile, template: Uint8Array, db: Channel
   const chanRecord = (c: Channel) => {
     const { rec, fromRaw } = base(c.raw, recordSize, p.channel.init);
     // قناة من صيغة شقيقة: الصوت الثاني ونوع الصوت لا مكان لهما في المخطط، فيُنقلان كما هما
-    const audio = fromRaw ? null : sharedAudio(c.raw, p.id);
-    if (audio && audio.at + audio.bytes.length <= recordSize) rec.set(audio.bytes, audio.at);
+    if (!fromRaw) copyShared('channel', c.raw, p.id, rec);
     const f = p.channel.fields;
     const before = fromRaw ? readChan(rec, p, c.kind) : null;
     const tp = c.tpId === null ? undefined : tpIndex.get(c.tpId);

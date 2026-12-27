@@ -12,7 +12,9 @@ import type { DeviceProfile } from '../../profiles/device';
 import { allBinaries, allDevices, useApp, useFollowed } from '../../store/app';
 import { useStudio, type SourceFile } from '../../store/studio';
 import type { ChannelDb } from '../../core/schema';
-import { Button, Card, Empty, Field, Ltr, Notice, PageHead, StatusBadge, cx } from '../components/ui';
+import { Button, Card, Empty, Field, Ltr, Modal, Notice, PageHead, StatusBadge, cx } from '../components/ui';
+import { parseBinary } from '../../core/binary/engine';
+import { FolderFiles } from '../components/Folder';
 import { ExportFormats } from '../components/ExportFormats';
 import { cairoDay, num, readFile } from '../util';
 
@@ -61,6 +63,8 @@ export function ExportGate() {
   return source.tv ? <TvGate db={db} source={source} baseline={baseline} /> : <Gate db={db} source={source} baseline={baseline} />;
 }
 
+/** نوع الملف كما يعرفه المستخدم، مثل Normal DK-OTP */
+const kindOf = (r: ReferenceFile | null) => { try { return r ? parseBinary(r.profile, r.bytes).info.recordLabel : ''; } catch { return r?.profile.name ?? ''; } };
 const stop = (checks: { severity: Severity; title: string }[]) => checks.find((c) => c.severity === 'block')?.title ?? 'راجع نتيجة الفحص';
 const stemOf = (name: string) => name.replace(/\.[^.]+$/, '');
 const dated = (name: string, ext: string) => `${stemOf(name)}_edited_${cairoDay(new Date())}.${ext}`;
@@ -175,18 +179,28 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
   const [seen, setSeen] = useState(gate);
   if (seen !== gate) { setSeen(gate); setAck(false); setTyped(''); }
 
+  // القائمة من نوع والجهاز من نوع آخر: يلزم ملف من الجهاز تُكتب القائمة داخله
+  const needsOwn = !!device.group && !!reference && !acceptsBinary(device, { template: reference.bytes, profile: reference.profile });
+  const [picking, setPicking] = useState(false);
   const ready = canDownload(gate, ack, typed, device.model);
-  const pickRef = async (f?: File) => {
-    if (!f) return;
+  const pickRef = async (f?: File) => { if (f) applyRef(f.name, await readFile(f)); };
+  const applyRef = (name: string, bytes: Uint8Array) => {
+    setPicking(false);
     try {
-      const r = importFile(f.name, await readFile(f), allBinaries(binaries), source.encoding);
+      const r = importFile(name, bytes, allBinaries(binaries), source.encoding);
       if (!r.binary) throw new Error('الملف المرجعي يجب أن يكون ملف القنوات الثنائي المستخرج من الجهاز.');
-      setCustom({ name: f.name, bytes: r.binary.template, profile: r.binary.profile }); setRefError(null); setSame(false);
+      setCustom({ name, bytes: r.binary.template, profile: r.binary.profile }); setRefError(null); setSame(false);
     } catch (e) { setRefError((e as Error).message); }
   };
 
   return (
     <div className="space-y-5">
+      {picking && <Modal title={device.group ? `اختر ملف ${device.group.format} من جهازك` : 'اختر الملف المرجعي'} onClose={() => setPicking(false)} footer={<Button onClick={() => input.current?.click()}>اختيار من الكمبيوتر</Button>}>
+        <div className="space-y-4">
+          <p className="text-muted">تُكتب قائمتك داخل نسخة منه، والملف نفسه لا يتغير.</p>
+          <FolderFiles action="استخدام" onPick={(f) => applyRef(f.name, f.bytes)} />
+        </div>
+      </Modal>}
       <PageHead title="بوابة التصدير">يُحقن التعديل داخل ملف مستخرج من جهازك، ثم يُعاد قراءة الناتج والتحقق منه قبل إتاحة التحميل.</PageHead>
       <div className="grid items-start grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="min-w-0 space-y-5">
@@ -202,7 +216,7 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
               </>}
             </div>
           </Card>
-          <Card title="الملف المرجعي" action={<><Button size="sm" onClick={() => input.current?.click()}>{reference ? 'ملف مرجعي آخر' : 'رفع ملف مرجعي'}</Button><input ref={input} type="file" accept=".bin,.sdx,.abs,.fdu,.udf" className="hidden" onChange={(e) => { void pickRef(e.target.files?.[0]); e.target.value = ''; }} /></>}>
+          <Card title="الملف المرجعي" action={<><Button size="sm" onClick={() => setPicking(true)}>{reference ? 'ملف مرجعي آخر' : 'رفع ملف مرجعي'}</Button><input ref={input} type="file" accept=".bin,.sdx,.abs,.fdu,.udf" className="hidden" onChange={(e) => { void pickRef(e.target.files?.[0]); e.target.value = ''; }} /></>}>
             {reference ? (
               <div className="space-y-4">
                 {!custom && refs.length > 1 && <Field label="اكتب المدمج داخل نسخة من" hint={device.group ? 'يحدد الملف الذي يُكتب داخل نسخة منه. الأصلي مناسب.' : 'اختر الملف المستخرج من الجهاز المستهدف.'}><select className="field" value={refs.indexOf(reference)} onChange={(e) => { setRefAt(Number(e.target.value)); setSame(false); setOrigin(NONE); }}>{refs.map((r, i) => <option key={i} value={i}>{r.name}</option>)}</select></Field>}
@@ -220,7 +234,10 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
           <Card title="التعديلات على الأصل"><Changes c={changes} /></Card>
           <Card title="التصدير">
             <div className="space-y-4">
-              {gate.level === 'block' && <Notice tone="bad" title="التصدير متوقف">{stop(gate.checks)}. التفاصيل في نتيجة الفحص.</Notice>}
+              {gate.level === 'block' && (needsOwn ? <Notice tone="warn" title={`باقي خطوة: اختر ملف ${device.group!.format} من جهازك`}>
+                <p>القائمة المفتوحة من نوع {kindOf(reference)}، وهذا الجهاز يستخدم {device.group!.format}. اختر أي ملف قنوات {device.group!.format} يعمل على جهازك، وتُكتب قائمتك داخل نسخة منه. ملفك نفسه لا يتغير.</p>
+                <Button className="mt-2" variant="primary" onClick={() => setPicking(true)}>اختيار ملف {device.group!.format}</Button>
+              </Notice> : <Notice tone="bad" title="التصدير متوقف">{stop(gate.checks)}. التفاصيل في نتيجة الفحص.</Notice>)}
               {gate.level === 'confirm' && <Notice tone="bad" title="بيانات الجهازين غير متطابقة أو ناقصة">تحميل ملف من جهاز مختلف قد يُفقد القنوات أو يوقف الجهاز عن الإقلاع. الأسلم استخدام ملف مستخرج من جهازك نفسه.</Notice>}
               {gate.result && gate.level !== 'pass' && <label className="flex items-start gap-2"><input type="checkbox" className="mt-1.5 size-4 accent-petrol-ink" checked={ack} onChange={(e) => setAck(e.target.checked)} />قرأت التنبيهات، ومعي نسخة من الملف الأصلي.</label>}
               {gate.result && gate.level === 'confirm' && <Field label={`اكتب ${device.model} للمتابعة`}><input className="field" dir="ltr" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></Field>}

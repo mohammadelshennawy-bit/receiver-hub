@@ -1,4 +1,4 @@
-import { followRaw } from '../binary/audio';
+import { followRaw } from '../binary/siblings';
 import { hasPid, indexDb, newId, type Channel, type ChannelDb, type Satellite, type Transponder } from '../schema';
 import { bareName, classify, isForeign } from './classify';
 import { placeByCategory } from './place';

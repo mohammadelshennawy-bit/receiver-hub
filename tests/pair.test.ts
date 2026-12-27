@@ -197,4 +197,17 @@ describe('جلسة الملفين', () => {
     for (const s of ['new', 'moved']) expect([...new Set(read(s))]).toEqual(['129,222,3']);
     expect([...new Set(read())]).toEqual(['129,111,3']);
   });
+  it('قائمة داكي تُكتب داخل ملف HSP: إعدادات القمر من ملف الجهاز، وبيانات التردد من القائمة', () => {
+    const HSP = BUILTIN_BINARY.find((x) => x.id === 'sunplus-hsp')!;
+    const db = importFile('db.bin', demoFile(), BUILTIN_BINARY).db;
+    const seed = parseBinary(HSP, handmadeDb15(92, 32)).db;
+    const nile = db.satellites.find((s) => s.position === -7)!;
+    const device = injectBinary(HSP, handmadeDb15(92, 32), { ...seed, satellites: seed.satellites.map((s, i) => { const bytes = s.raw!.bytes.slice(); bytes[2] = 0x5a; return i ? s : { ...s, position: -7, lnbLow: 5150, raw: { ...s.raw!, bytes } }; }) }).bytes;
+    const list = { ...db, transponders: db.transponders.map((t) => { const bytes = t.raw!.bytes.slice(); bytes.set([1, 2, 3, 4], 28); return { ...t, raw: { ...t.raw!, bytes } }; }) };
+    const out = parseBinary(HSP, injectBinary(HSP, device, list).bytes).db;
+    const sat = out.satellites.find((s) => s.position === -7)!;
+    expect([sat.name, sat.lnbLow, sat.raw!.bytes[2]]).toEqual([nile.name, 5150, 0x5a]);
+    expect(out.transponders.every((t, i) => t.freq === db.transponders[i].freq && [...t.raw!.bytes.slice(28)].join() === '1,2,3,4')).toBe(true);
+    expect(out.channels.map((c) => c.name)).toEqual(db.channels.map((c) => c.name));
+  });
 });
