@@ -10,7 +10,8 @@
     "format": "HSP V2",
     "fileNames": ["Foetec_sunplus HSP V2", "Fortec 777 plus HSP06TV1S4"],
     "chipsets": ["1506TV"],
-    "recordSizes": [92]
+    "recordSizes": [92],
+    "testedOn": "Fortec 777 plus (HSP06TV1S4)"
   },
   "variants": [],
   "softwareFamilies": ["HSP V2", "Vanilla HSP V2"],
@@ -19,11 +20,12 @@
     "id": "foetec-hsp-v2",
     "status": "experimental",
     "binaryProfiles": ["sunplus-hsp"],
+    "hardwareTested": true,
     "note": "تُحفظ الترويسة ومعرّف النسخة وكل بايت غير معروف كما هي. تُقبل ملفات HSP V2 فقط."
   },
   "safety": {},
   "notes": [
-    "يعمل على ريسيفر Fortec 777 plus HSP06TV1S4 حسب صاحبه. لم تُجرَّب بعد ملفات مُصدَّرة من هذا التطبيق.",
+    "ملف HSP V2 صُدِّر من هذا التطبيق عمل على ريسيفر Fortec 777 plus HSP06TV1S4 حسب صاحبه في 2026-12-27.",
     "مرجع الإصدار: Foetec_sunplus HSP V2_7May2026، وقُرئ وأُعيدت كتابته مطابقًا بايتًا ببايت.",
     "ملفات HSP V1 وHSP V2 وHSP V3 ليست بديلة لبعضها. استخدم ملفًا مستخرجًا من جهازك نفسه."
   ]

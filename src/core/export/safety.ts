@@ -141,7 +141,7 @@ export function runSafetyGate(ctx: ExportContext): GateResult {
     if (noPid) add('pids', 'warn', `${noPid} قناة بلا PID`, 'أُضيفت من مصدر لا يحمل PID، وتحتاج بحثًا على ترددها من الجهاز.');
     const dangling = ctx.db.channels.filter((c) => !c.tpId).length;
     if (dangling) add('dangling', 'warn', `${dangling} قناة بلا تردد`, 'موجودة هكذا في الملف الأصلي. يمكن حذفها من أداة التنظيف.');
-    if (group?.testedOn) add('hardware', 'warn', `جُرِّب على ${group.testedOn}`, 'على معالج آخر من المجموعة لم يُجرَّب بعد. احتفظ بنسخة من قنوات الجهاز على فلاشة USB قبل التحميل.');
+    if (group?.testedOn) add('hardware', 'warn', `جُرِّب على ${group.testedOn}`, 'على جهاز أو معالج آخر لم يُجرَّب بعد. احتفظ بنسخة من قنوات الجهاز على فلاشة USB قبل التحميل.');
     else if (!ctx.device.adapter.hardwareTested) add('hardware', 'warn', 'لم يُختبر على جهاز فعلي', 'التحقق تم على مستوى الملف. احتفظ بنسخة الأصل على فلاشة USB قبل التجربة.');
     return done(res);
   } catch (e) {
