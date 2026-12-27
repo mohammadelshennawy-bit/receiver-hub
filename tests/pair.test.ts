@@ -1,0 +1,155 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { importFile } from '../src/core/formats/import';
+import { runSafetyGate } from '../src/core/export/safety';
+import { cleanFileName, describeFile } from '../src/core/ops/filename';
+import { comparePair, mergePair, presetFor, toggleRows, type MergeMode, type RowState } from '../src/core/ops/pair';
+import { emptyDb, newChannel, type ChannelDb } from '../src/core/schema';
+import { demoFile, demoNewerFile } from '../src/data/demo';
+import { BUILTIN_BINARY, BUILTIN_DEVICES } from '../src/profiles/registry';
+import { pairProblem, toSource, useStudio } from '../src/store/studio';
+
+const make = (tps: [string, number, number?][], chans: [string, string, number, number?][]): ChannelDb => ({
+  ...emptyDb(), satellites: [{ id: 's', name: 'Nilesat', position: -7 }],
+  transponders: tps.map(([id, freq, sr = 27500]) => ({ id, satId: 's', freq, sr, pol: 'V' as const })),
+  channels: chans.map(([name, tpId, sid, favs = 0]) => newChannel({ id: `${tpId}-${sid}`, name, tpId, sid, favs })),
+});
+// كل حالة مرة واحدة
+const mine = make([['a', 11000], ['b', 11100], ['c', 11200], ['d', 11300]], [['Same', 'a', 1, 1], ['Old Name', 'a', 2], ['Mover', 'b', 3], ['Gone', 'c', 4], ['Stay', 'd', 7]]);
+const latest = make([['x', 11001], ['y', 11500], ['z', 11300, 30000]], [['Fresh', 'y', 5], ['New Name', 'x', 2], ['Same', 'x', 1], ['Mover', 'y', 6], ['Stay', 'z', 7]]);
+const pair = comparePair(mine, latest, null);
+const run = (mode: MergeMode, take = presetFor(pair, mode)) => mergePair(mine, latest, pair, take, { base: mode === 'base' ? 'latest' : 'mine', place: 'end' });
+const view = (db: ChannelDb) => db.channels.map((c) => `${c.name}@${db.transponders.find((t) => t.id === c.tpId)!.freq}`);
+const states = (rows: { state: RowState }[]) => rows.map((r) => r.state);
+
+describe('مقارنة الأصلي والجديد', () => {
+  it('حالة كل قناة وتردد', () => {
+    expect(states(pair.channels)).toEqual(['new', 'gone', 'moved', 'changed', 'same', 'same']);
+    expect(pair.tps.map((r) => [r.state, (r.mine ?? r.latest)!.freq])).toEqual([['new', 11500], ['gone', 11100], ['gone', 11200], ['changed', 11300], ['same', 11000]]);
+  });
+  it('المعرّفات لا تتكرر حتى مع ترددات متلاصقة', () => {
+    const twin = make([['p', 11000], ['q', 11001]], [['A', 'p', 1], ['A', 'q', 1]]);
+    for (const p of [comparePair(mine, twin, null), comparePair(twin, mine, null)]) for (const rows of [p.channels, p.tps]) expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+  });
+});
+
+it('قناة على نسخة مكررة من التردد ليست جديدة', () => {
+  const dup = make([['p', 11000], ['q', 11001]], [['A', 'q', 1], ['B', 'q', 2]]);
+  const one = make([['r', 11000]], [['A', 'r', 1], ['B', 'r', 2]]);
+  expect(states(comparePair(dup, one, null).channels)).toEqual(['same', 'same']);
+  expect(states(comparePair(one, dup, null).channels)).toEqual(['same', 'same']);
+});
+
+describe('طرق الدمج', () => {
+  it('إضافة: لا يُحذف شيء، والترتيب والأسماء والمفضلة من الأصلي', () => {
+    const r = run('add');
+    expect(view(r.db)).toEqual(['Same@11000', 'Old Name@11000', 'Mover@11500', 'Gone@11200', 'Stay@11300', 'Fresh@11500']);
+    expect(r.db.channels[0].favs).toBe(1);
+    expect(r.db.transponders.find((t) => t.freq === 11300)!.sr).toBe(30000);
+    expect(r.counts).toEqual({ added: 1, removed: 0, retuned: 1, renamed: 0 });
+  });
+  it('تحديث كامل: يُحذف الناقص وتردده', () => {
+    const r = run('sync');
+    expect(view(r.db)).toEqual(['Same@11000', 'Old Name@11000', 'Mover@11500', 'Stay@11300', 'Fresh@11500']);
+    expect(r.db.transponders.map((t) => t.freq).sort()).toEqual([11000, 11300, 11500]);
+  });
+  it('الترددات فقط: نفس القنوات', () => {
+    expect(view(run('retune').db)).toEqual(['Same@11000', 'Old Name@11000', 'Mover@11500', 'Gone@11200', 'Stay@11300']);
+  });
+  it('الجديد أساسًا: ترتيبه وأسماؤه، ثم الناقص', () => {
+    const r = run('base');
+    expect(view(r.db)).toEqual(['Fresh@11500', 'New Name@11001', 'Same@11001', 'Mover@11500', 'Stay@11300', 'Gone@11200']);
+    expect(r.counts).toMatchObject({ added: 1, removed: 0 });
+  });
+  it('الجديد أساسًا مع إلغاء كل الاختيارات يأخذ قيم الأصلي', () => {
+    const r = run('base', new Set());
+    expect(view(r.db)).toEqual(['Old Name@11001', 'Same@11001', 'Mover@11100', 'Stay@11300']);
+    expect(r.db.transponders.find((t) => t.freq === 11300)!.sr).toBe(27500);
+  });
+  it('الجديد بترتيب الأصلي: قنوات الجديد فقط، وغير المعروفة في النهاية', () => {
+    const go = (flags: boolean) => mergePair(mine, latest, pair, presetFor(pair, 'order'), { base: 'latest', likeMine: true, flags, place: 'end' }).db;
+    expect(view(go(true))).toEqual(['Same@11001', 'New Name@11001', 'Mover@11500', 'Stay@11300', 'Fresh@11500']);
+    expect([go(true).channels[0].favs, go(false).channels[0].favs]).toEqual([1, 0]);
+  });
+  it('قناة مكررة في الجديد لا تزحزح الترقيم', () => {
+    const a = make([['p', 11000]], [['One', 'p', 1], ['Two', 'p', 2]]);
+    const b = make([['q', 11000], ['r', 11001]], [['واحد', 'q', 1], ['Two', 'q', 2], ['One', 'r', 1]]);
+    const p = comparePair(a, b, null);
+    expect(view(mergePair(a, b, p, presetFor(p, 'order'), { base: 'latest', likeMine: true, place: 'end' }).db)).toEqual(['One@11001', 'Two@11000', 'واحد@11000']);
+  });
+  it('قناة ناقصة اختيرت يدويًا تأخذ مكانها في الأصلي', () => {
+    const take = presetFor(pair, 'order').add(pair.channels.find((r) => r.state === 'gone')!.id);
+    expect(view(mergePair(mine, latest, pair, take, { base: 'latest', likeMine: true, place: 'end' }).db)).toEqual(['Same@11001', 'New Name@11001', 'Mover@11500', 'Gone@11200', 'Stay@11300', 'Fresh@11500']);
+  });
+  it('اختلاف اللغة مع تغيّر التردد: تُعرف القناة ببياناتها، ولا يُخمَّن عند التكرار', () => {
+    const net = { tsid: 13, onid: 2048, vpid: 100, apid: 101 };
+    const with_ = (db: ChannelDb): ChannelDb => ({ ...db, channels: db.channels.map((c) => ({ ...c, ...net })) });
+    const en = with_(make([['p', 12563]], [['ALFA DRAMA', 'p', 9], ['Dahab', 'p', 8]]));
+    const ar = with_(make([['q', 12580]], [['دهب دراما', 'q', 8], ['جديدة', 'q', 7], ['ألفا دراما', 'q', 9]]));
+    const p = comparePair(en, ar, null);
+    expect(states(p.channels)).toEqual(['new', 'moved', 'moved']);
+    expect(view(mergePair(en, ar, p, presetFor(p, 'order'), { base: 'latest', likeMine: true, place: 'end' }).db)).toEqual(['ألفا دراما@12580', 'دهب دراما@12580', 'جديدة@12580']);
+    const twice = with_(make([['q', 12580]], [['أولى', 'q', 9], ['ثانية', 'q', 9]]));
+    expect(states(comparePair(en, twice, null).channels)).toEqual(['new', 'new', 'gone', 'gone']);
+  });
+  it('إلغاء تردد يلغي قنواته', () => {
+    const tp = pair.tps.find((r) => r.state === 'gone' && r.mine!.freq === 11200)!;
+    const r = run('add', toggleRows(pair, presetFor(pair, 'add'), [tp.id], false));
+    expect(view(r.db)).not.toContain('Gone@11200');
+    expect(r.db.transponders.some((t) => t.freq === 11200)).toBe(false);
+  });
+  it('الملفان الأصليان لا يتغيران', () => {
+    const before = JSON.stringify([mine, latest]);
+    (['add', 'sync', 'retune', 'base'] as const).forEach((m) => run(m));
+    expect(JSON.stringify([mine, latest])).toBe(before);
+  });
+  it('قنوات الأقمار الأخرى تُضاف مع أساس الجديد عند طلبها فقط', () => {
+    const two: ChannelDb = { ...mine, satellites: [...mine.satellites, { id: 'h', name: 'Hotbird', position: 13 }], transponders: [...mine.transponders, { id: 'e', satId: 'h', freq: 12000, sr: 27500, pol: 'H' }], channels: [...mine.channels, newChannel({ name: 'Rai', tpId: 'e', sid: 9 })] };
+    const p = comparePair(two, latest, new Set(['s']));
+    expect(p.elsewhere.map((c) => c.name)).toEqual(['Rai']);
+    const go = (elsewhere: boolean) => mergePair(two, latest, p, presetFor(p, 'base'), { base: 'latest', place: 'end', elsewhere }).db;
+    expect(view(go(true))).toContain('Rai@12000');
+    expect(view(go(false))).not.toContain('Rai@12000');
+  });
+  it('كل طريقة تمر من بوابة الأمان', () => {
+    const [a, b] = [importFile('a.bin', demoFile(), BUILTIN_BINARY), importFile('b.bin', demoNewerFile(), BUILTIN_BINARY)];
+    const p = comparePair(a.db, b.db, null);
+    const id = { chipset: '2507L', flashMB: 16, hardwareId: 'X' };
+    for (const mode of ['add', 'sync', 'retune', 'base', 'order'] as const) {
+      const flip = mode === 'base' || mode === 'order', base = flip ? b : a;
+      const { db } = mergePair(a.db, b.db, p, presetFor(p, mode), { base: flip ? 'latest' : 'mine', likeMine: mode === 'order', flags: true, place: 'category' });
+      const g = runSafetyGate({ db, device: BUILTIN_DEVICES.find((d) => d.id === 'scope-s-turbo')!, target: id, origin: id, reference: { name: 'r', bytes: base.binary!.template, profile: base.binary!.profile } });
+      expect(g.checks.filter((c) => c.severity === 'block')).toEqual([]);
+      expect(importFile('out.bin', g.result!.bytes, BUILTIN_BINARY).db.channels).toHaveLength(db.channels.length);
+    }
+  });
+});
+
+describe('اسم الملف', () => {
+  it('يصف المحتوى بالعربية والإنجليزية', () => {
+    const o = { merged: true, device: 'S-Turbo', day: '2026-12-27' };
+    expect(describeFile(mine, { ...o, lang: 'ar' })).toBe('مدمج S-Turbo نايل سات 5 تلفزيون 2026-12-27');
+    expect(describeFile(mine, { ...o, lang: 'en' })).toBe('MERGED_S-Turbo_NILESAT_TV5_2026-12-27');
+  });
+  it('بلا حروف يرفضها نظام الفلاشة', () => expect(cleanFileName(' a/b:c*?"<>|. ')).toBe('abc'));
+});
+
+describe('جلسة الملفين', () => {
+  const a = { source: toSource('a.bin', importFile('a.bin', demoFile(), BUILTIN_BINARY)), db: mine };
+  const b = { source: { ...a.source, name: 'b.bin' }, db: latest };
+  beforeEach(() => useStudio.getState().openPair(a, b));
+  it('التراجع عن الدمج يعيد الأصلي واسمه، والإعادة تعيد المدمج', () => {
+    const s = useStudio.getState;
+    s().commit('دمج', run('base').db, { source: { ...b.source, name: 'مدمج.bin', merged: { original: a, latest: 'b.bin' } }, baseline: latest });
+    expect([s().source!.name, s().baseline]).toEqual(['مدمج.bin', latest]);
+    s().undo();
+    expect([s().source!.name, s().baseline, s().db]).toEqual(['a.bin', mine, mine]);
+    s().redo();
+    expect(s().source!.name).toBe('مدمج.bin');
+    expect(s().latest).toBe(b);
+  });
+  it('لا يُقارن ريسيفر بشاشة', () => {
+    const tv = { ...a.source, tv: { format: 'lg-tll', label: 'LG' } } as unknown as typeof a.source;
+    expect(pairProblem(a.source, tv)).toContain('لشاشة');
+    expect(pairProblem(a.source, b.source)).toBeNull();
+  });
+});

@@ -1,6 +1,6 @@
 {
   "id": "sunplus-2507l",
-  "priority": 5,
+  "priority": 6,
   "manufacturer": "Sunplus",
   "model": "2507L",
   "aliases": ["2507L", "SPHE2507L", "2507"],
@@ -17,7 +17,7 @@
   "adapter": {
     "id": "sunplus-2507l",
     "status": "experimental",
-    "binaryProfiles": ["sunplus-db15"],
+    "binaryProfiles": ["sunplus-db15", "sunplus-hsp"],
     "note": "يدعم نوع الفيديو HEVC (stream type 36). طول الاسم يُقرأ من ملف التعريف الثنائي: 41 بايت في db15."
   },
   "safety": {},

@@ -61,14 +61,14 @@ export function Profiles() {
   return (
     <div className="space-y-5">
       <PageHead title="ملفات التعريف">أضف جهازًا أو صيغة جديدة بملف JSON. لإتاحتها لكل المستخدمين ضع الملف في <Ltr>src/profiles</Ltr> ثم انشر.</PageHead>
-      <div className="grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="grid items-start grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <div className="space-y-5">
           <Card title="الأجهزة" pad={false} action={<Button size="sm" onClick={() => pick('device', NEW_DEVICE)}>جديد</Button>}><ul className="p-2">{devices.map((d) => item('device', d, `${d.manufacturer} ${d.model}`))}</ul></Card>
           <Card title="الصيغ الثنائية" pad={false} action={<Button size="sm" onClick={() => pick('binary', NEW_BINARY)}>جديد</Button>}><ul className="p-2">{binaries.map((b) => item('binary', b, b.name))}</ul></Card>
         </div>
         <div className="min-w-0 space-y-5">
           <Card title="محرر JSON" action={<Badge>{kind === 'device' ? 'ملف تعريف جهاز' : 'ملف تعريف ثنائي'}</Badge>}>
-            <textarea aria-label="محتوى ملف التعريف" dir="ltr" spellCheck={false} className="field min-h-[28rem] font-mono text-[13px] leading-6" value={text} onChange={(e) => { setText(e.target.value); setMsg(null); }} />
+            <textarea aria-label="محتوى ملف التعريف" dir="ltr" spellCheck={false} className="field min-h-[28rem] font-mono text-[0.8125rem] leading-6" value={text} onChange={(e) => { setText(e.target.value); setMsg(null); }} />
             <div className="mt-3 flex flex-wrap gap-2">
               <Button variant="primary" onClick={save}>تحقق وحفظ</Button>
               {kind === 'binary' && <><Button onClick={() => testInput.current?.click()}>اختبار على ملف</Button><input ref={testInput} type="file" className="hidden" onChange={(e) => { void test(e.target.files?.[0]); e.target.value = ''; }} /></>}

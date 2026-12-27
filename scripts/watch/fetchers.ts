@@ -129,6 +129,49 @@ export function parseFolder(html: string, base: string): { title: string; folder
   }
   return { title: plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? '').split(' — ')[0], folders, files };
 }
+type LibraryEntry = Pick<LibraryItem, 'title' | 'aliases' | 'group' | 'url' | 'updatedAt'>;
+const day = (s: string) => { const m = /(20\d\d)\/(\d\d)\/(\d\d)/.exec(s); return m ? `${m[1]}-${m[2]}-${m[3]}` : undefined; };
+const FILE_THREAD = /^\s*(?:[اأ]حدث\s+)?(?:ملف|ملفات|سوفت|سوفتات)\s/;
+
+/**
+ * صفحة جهاز في موسوعة الريسيفرات: ملف القنوات المتجدد، والسوفتات، والفلاشات، ومواضيع المنتدى.
+ * الصفحة تعرض أيضًا فلاشات ماركات أخرى «نفس البوردة»، وتُستبعد لأنها ليست لهذا الجهاز.
+ */
+export function parseReceiver(html: string, base: string): { library: LibraryEntry | null; items: RawItem[] } {
+  // منشور العضو نص حر بداخله أي HTML
+  const t = html.replace(/<details class="dv-post">[\s\S]*?<\/details>/g, '');
+  const name = plain(/<h1>([\s\S]*?)<\/h1>/.exec(t)?.[1] ?? '').replace(/^ريسيفر\s+/, '');
+  if (!name || !t.includes('class="dv"')) throw new Error('تغيّر شكل صفحة الجهاز');
+  const url = new URL(plain(/<link rel="canonical" href="([^"]+)"/.exec(t)?.[1] ?? base), base).href;
+  const chips = plain(/<div class="dv-chips">([\s\S]*?)<\/div>/.exec(t)?.[1] ?? '');
+  const latest = [...t.matchAll(/<article class="dv-th[\s\S]*?<\/small>/g)].map((m) => day(plain(m[0]))).filter((d) => d !== undefined).sort().at(-1);
+  const library = latest ? { title: `ملفات قنوات ${name}`, aliases: chips, group: /sunplus/i.test(chips) ? 'sunplus-hd' : 'other-hd', url, updatedAt: latest } : null;
+
+  const items: RawItem[] = [];
+  const context = `${name} ${chips}`;
+  const software = /<section class="dv-box" id="software">([\s\S]*?)<\/section>/.exec(t)?.[1] ?? '';
+  for (const m of [...software.matchAll(/<b>([\s\S]*?)<\/b><small>([\s\S]*?)<\/small>/g)]) {
+    const title = plain(m[1]);
+    const at = day(m[2]);
+    // التنزيل يتطلب دخول العضو، فالرابط لقسم السوفت في الصفحة. المعامل يميز الملفات عن بعضها فقط
+    const u = new URL(url);
+    u.searchParams.set('soft', title);
+    u.hash = 'software';
+    items.push({ title, url: u.href, publishedAt: at && `${at}T00:00:00.000Z`, kind: 'firmware', folder: `موسوعة الريسيفرات / ${name}`, context });
+  }
+  for (const m of t.matchAll(/<a class="dv-r" href="([^"]+)">([\s\S]*?)<\/a>/g)) {
+    const u = new URL(plain(m[1]), base);
+    const title = plain(/<b>([\s\S]*?)<\/b>/.exec(m[2])?.[1] ?? '');
+    if (u.pathname.startsWith('/dumps/') && !m[2].includes('نفس البوردة')) items.push({ title: `فلاشة ${title}`, url: u.href, kind: 'firmware', context });
+    else if (u.pathname.endsWith('/showthread.php') && FILE_THREAD.test(title)) items.push({ title, url: u.href });
+  }
+  return { library, items };
+}
+export async function fetchReceivers(s: Source): Promise<{ library: LibraryEntry[]; items: RawItem[] }> {
+  const pages = [];
+  for (const id of s.receivers!) pages.push(parseReceiver(await page(`${s.url}${id}`), s.url));
+  return { library: pages.flatMap((p) => p.library ?? []), items: pages.flatMap((p) => p.items) };
+}
 async function fetchLibrary(s: Source): Promise<RawItem[]> {
   const out: RawItem[] = [];
   const queue = s.folders!.map((f) => ({ ...f, path: '' }));

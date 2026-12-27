@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Download, FolderDown, Gauge, HardDriveDownload, ListVideo, RadioReceiver, Settings2 } from 'lucide-react';
+import { Download, FolderDown, Gauge, HardDriveDownload, ListVideo, Palette, RadioReceiver, Settings2 } from 'lucide-react';
 import { useApp } from '../store/app';
 import { useFiles } from '../store/files';
 import { useStudio } from '../store/studio';
+import { LookSettings } from './components/LookSettings';
 import { cx } from './components/ui';
 import { Dashboard } from './pages/Dashboard';
 import { Devices } from './pages/Devices';
@@ -37,27 +38,31 @@ export function App() {
     void loadFiles();
     return () => removeEventListener('hashchange', on);
   }, [fetchUpdates, restore, loadFiles]);
+  const [look, setLook] = useState(false);
   const View = PAGES[page].view;
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 z-30 bg-petrol text-white lg:h-dvh">
+      <aside className="sticky top-0 z-30 bg-petrol text-white lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto">
         <div className="flex items-center gap-2.5 px-4 pt-3 lg:py-5">
           <img src="./favicon.svg" alt="" className="size-8 rounded-md ring-1 ring-white/25" />
           <span className="text-lg font-semibold">مركز الريسيفر</span>
+          <button type="button" onClick={() => setLook(true)} className="ms-auto inline-flex min-h-10 items-center gap-2 rounded-md px-3 font-medium text-white/85 hover:bg-white/12 hover:text-white focus-visible:outline-white lg:hidden"><Palette className="size-[1.125rem]" aria-hidden />المظهر</button>
         </div>
         <nav aria-label="الأقسام" className="flex gap-1 overflow-x-auto px-2 py-2 lg:flex-col lg:px-3">
           {(Object.keys(PAGES) as PageId[]).map((id) => {
             const { label, icon: Icon } = PAGES[id];
             return (
               <a key={id} ref={page === id ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'center' }) : undefined} href={`#${id}`} aria-current={page === id ? 'page' : undefined}
-                className={cx('flex min-h-10 shrink-0 items-center gap-2.5 rounded-md px-3 font-medium focus-visible:outline-white', page === id ? 'bg-white text-[#0b4a4f]' : 'text-white/85 hover:bg-white/12 hover:text-white')}>
+                className={cx('flex min-h-10 shrink-0 items-center gap-2.5 rounded-md px-3 font-medium focus-visible:outline-white', page === id ? 'bg-white text-petrol' : 'text-white/85 hover:bg-white/12 hover:text-white')}>
                 <Icon className="size-[18px]" aria-hidden />{label}
               </a>
             );
           })}
         </nav>
+        <button type="button" onClick={() => setLook(true)} className="mx-3 mt-auto mb-4 flex min-h-10 shrink-0 items-center gap-2.5 rounded-md px-3 font-medium text-white/85 hover:bg-white/12 hover:text-white focus-visible:outline-white max-lg:hidden"><Palette className="size-[1.125rem]" aria-hidden />المظهر والخط</button>
       </aside>
       <main className="mx-auto w-full max-w-[1500px] min-w-0 p-4 lg:p-6"><View /></main>
+      {look && <LookSettings onClose={() => setLook(false)} />}
     </div>
   );
 }

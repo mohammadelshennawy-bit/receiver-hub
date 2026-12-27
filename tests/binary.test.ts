@@ -4,7 +4,7 @@ import { equalBytes, writeInt } from '../src/core/bytes';
 import { checksum } from '../src/core/checksum';
 import { importFile } from '../src/core/formats/import';
 import { removeTransponders } from '../src/core/ops/cleanup';
-import { CRC_PROFILE, DB15, handmadeDb15 } from './helpers';
+import { CRC_PROFILE, DB15, HSP, handmadeDb15 } from './helpers';
 
 const ascii = (s: string) => new TextEncoder().encode(s);
 
@@ -26,6 +26,15 @@ describe('Sunplus db15', () => {
     expect(info.recordSize).toBe(size);
     expect(info.recordKnown).toBe(size <= 100);
     expect(equalBytes(injectBinary(DB15, src, db).bytes, src)).toBe(true);
+  });
+
+  it.each([[88, 32, 'HSP V1'], [92, 32, 'HSP V2'], [92, 36, 'Normal DK-OTP']])('يميز النسخة من الحجم: %i/%i هي %s', (size, tp, label) => {
+    const src = handmadeDb15(size, tp);
+    for (const profiles of [[DB15, HSP], [HSP, DB15]]) {
+      const r = importFile('db.bin', src, profiles);
+      expect(r.binary!.info.recordLabel).toBe(label);
+      expect(equalBytes(injectBinary(r.binary!.profile, src, r.db).bytes, src)).toBe(true);
+    }
   });
 
   it('يقرأ الحقول ويعزل بتات PID', () => {

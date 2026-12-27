@@ -13,6 +13,10 @@ export const deviceProfileSchema = z.object({
   aliases: z.array(z.string()).default([]),
   /** كلمات تعني هذا الموديل بعينه في عناوين الملفات المرصودة */
   matchTerms: z.array(z.string().min(3)).default([]),
+  /** كلمات تعني نسخة أخرى من الموديل، مثل Plus، فلا يُنسب الملف إلى هذا الموديل */
+  excludeTerms: z.array(z.string().min(3)).default([]),
+  /** أسماء ملفات القنوات المشتركة بين أجهزة نفس المعالج، مثل «صن بلص داكي». لملفات القنوات فقط، ولا تُستخدم للسوفت أبدًا */
+  channelTerms: z.array(z.string().min(3)).default([]),
   /** كلمات الماركة أو العائلة: ملفات قريبة قد تخص موديلًا آخر، وتُعرض منفصلة بتنبيه */
   relatedTerms: z.array(z.string().min(3)).default([]),
   /** النسخ التي بيع بها الموديل. كل نسخة مزيج محدد من معالج وفلاش. */

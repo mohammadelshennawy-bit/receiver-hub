@@ -4,7 +4,8 @@ import type { LibraryFile, LibraryItem, StatusFile, UpdateItem, UpdatesFile } fr
 import { classifyTitle, compatOf, isRelevant } from './classify';
 import { loadSources } from './config';
 import { detectNew, type Candidate } from './diff';
-import { fetchSource, fetchTemplates, hashFile } from './fetchers';
+import { focusTable, loadDevices } from './focus';
+import { fetchReceivers, fetchSource, fetchTemplates, hashFile, type RawItem } from './fetchers';
 import { classifyWithGemini, geminiEnabled } from './gemini';
 import { pushToSupabase, sendTelegram } from './publish';
 
@@ -25,17 +26,21 @@ for (const s of loadSources()) {
   const st = { id: s.id, name: s.name, ok: true, found: 0, added: 0 } as StatusFile['sources'][number];
   status.sources.push(st);
   try {
-    if (s.type === 'msf-templates') {
+    let raw: RawItem[] | undefined;
+    if (s.type === 'msf-templates' || s.type === 'msf-receivers') {
       const seen = new Map(library.items.filter((i) => i.sourceId === s.id).map((i) => [i.id, i.firstSeen]));
-      const items: LibraryItem[] = (await fetchTemplates(s)).map((i) => { const id = createHash('sha256').update(i.url).digest('hex').slice(0, 16); return { id, ...i, sourceId: s.id, sourceName: s.name, firstSeen: seen.get(id) ?? now }; });
+      let entries;
+      if (s.type === 'msf-receivers') ({ library: entries, items: raw } = await fetchReceivers(s));
+      else entries = await fetchTemplates(s);
+      const items: LibraryItem[] = entries.map((i) => { const id = createHash('sha256').update(i.url).digest('hex').slice(0, 16); return { id, ...i, sourceId: s.id, sourceName: s.name, firstSeen: seen.get(id) ?? now }; });
       st.found = items.length;
       st.added = items.filter((i) => !seen.has(i.id)).length;
       library = { generatedAt: now, items: [...library.items.filter((i) => i.sourceId !== s.id), ...items] };
       libraryChanged = true;
       console.log(`✓ ${s.id}: ${st.found} ملف متاح، جديد ${st.added}`);
-      continue;
+      if (!raw) continue;
     }
-    const raw = await fetchSource(s);
+    raw ??= await fetchSource(s);
     const candidates: Candidate[] = [];
     for (const r of raw) {
       const c = classifyTitle(r.title, r);
@@ -44,7 +49,7 @@ for (const s of loadSources()) {
       if (s.hashFiles && r.fileUrl) try { Object.assign(cand, await hashFile(r.fileUrl)); } catch (e) { console.warn(`  تعذّر حساب بصمة ${r.fileUrl}: ${(e as Error).message}`); }
       candidates.push(cand);
     }
-    st.found = candidates.length;
+    st.found += candidates.length;
     const fresh = detectNew([...added, ...old.items], candidates, now);
     const unsure = fresh.filter((i) => i.confidence < 0.6).slice(0, GEMINI_BATCH);
     if (geminiEnabled() && unsure.length) {
@@ -60,7 +65,7 @@ for (const s of loadSources()) {
         });
       } catch (e) { console.warn(`  Gemini: ${(e as Error).message}`); }
     }
-    st.added = fresh.length;
+    st.added += fresh.length;
     added.push(...fresh);
   } catch (e) {
     st.ok = false;
@@ -73,6 +78,8 @@ status.ok = status.sources.every((s) => s.ok);
 status.added = status.sources.reduce((n, x) => n + x.added, 0);
 status.durationMs = Date.now() - started;
 
+const focus = focusTable(loadDevices(), added, [...added, ...old.items]);
+console.log(focus);
 if (dry) console.log(JSON.stringify(added.slice(0, 10), null, 2));
 else {
   if (libraryChanged) writeFileSync(`${DIR}/library.json`, JSON.stringify(library, null, 1) + '\n');
@@ -82,7 +89,7 @@ else {
     try { await job(); } catch (e) { console.warn(`${name}: ${(e as Error).message}`); }
 }
 if (process.env.GITHUB_STEP_SUMMARY)
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### فحص ${now}\n\n| المصدر | الحالة | وُجد | جديد |\n|---|---|---|---|\n${status.sources.map((s) => `| ${s.name} | ${s.ok ? 'يعمل' : `فشل: ${s.error}`} | ${s.found} | ${s.added} |`).join('\n')}\n`);
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### فحص ${now}\n\n${focus}\n\n| المصدر | الحالة | وُجد | جديد |\n|---|---|---|---|\n${status.sources.map((s) => `| ${s.name} | ${s.ok ? 'يعمل' : `فشل: ${s.error}`} | ${s.found} | ${s.added} |`).join('\n')}\n`);
 
 // يفشل الـ workflow فقط إذا فشلت كل المصادر؛ فشل مصدر واحد يظهر في لوحة المتابعة
 if (status.sources.length && status.sources.every((s) => !s.ok)) process.exitCode = 1;

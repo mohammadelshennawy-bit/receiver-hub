@@ -16,8 +16,13 @@
     "profiles:check": "tsx scripts/check-profiles.ts"
   },
   "dependencies": {
+    "@fontsource/almarai": "^6.0.0",
+    "@fontsource/cairo": "^6.0.0",
     "@fontsource/ibm-plex-mono": "^6.0.0",
     "@fontsource/ibm-plex-sans-arabic": "^6.0.0",
+    "@fontsource/noto-kufi-arabic": "^6.0.0",
+    "@fontsource/noto-naskh-arabic": "^6.0.0",
+    "@fontsource/tajawal": "^6.0.0",
     "@supabase/supabase-js": "^2.121.0",
     "@tanstack/react-virtual": "^3.15.4",
     "fast-xml-parser": "^5.12.2",

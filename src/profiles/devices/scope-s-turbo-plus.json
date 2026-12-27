@@ -1,0 +1,64 @@
+{
+  "id": "scope-s-turbo-plus",
+  "priority": 3,
+  "manufacturer": "Scope",
+  "model": "S-Turbo Plus",
+  "aliases": [
+    "S Turbo Plus",
+    "S-Turbo+",
+    "سكوب تيربو بلس"
+  ],
+  "matchTerms": [
+    "s-turbo plus",
+    "s turbo plus",
+    "s-turbo+",
+    "s turbo+",
+    "s-turbo-plus",
+    "scope turbo plus",
+    "سكوب تيربو بلس",
+    "سكوب تربو بلس",
+    "سكوب توربو بلس",
+    "سكوب تيربو بلص",
+    "سكوب تربو بلص",
+    "سكوب توربو بلص"
+  ],
+  "channelTerms": ["داكي", "داكى", "daky", "dk-t", "dk-otp", "dk normal"],
+  "relatedTerms": [
+    "scope",
+    "سكوب",
+    "2507",
+    "daky",
+    "داكي",
+    "داكى"
+  ],
+  "variants": [
+    {
+      "chipset": "2507L",
+      "flashMB": 16,
+      "note": "من صفحة الجهاز في موسوعة مصراوي سات"
+    }
+  ],
+  "softwareFamilies": [
+    "DK (داكي)"
+  ],
+  "channelExtensions": [
+    ".bin"
+  ],
+  "hevc": true,
+  "adapter": {
+    "id": "scope-s-turbo",
+    "status": "needs-template",
+    "binaryProfiles": [
+      "sunplus-db15"
+    ],
+    "note": "الحقن داخل db.bin المستخرج من جهازك. ملفات فانيلا (HSP) مرفوضة لهذا الموديل."
+  },
+  "safety": {},
+  "notes": [
+    "المعالج Sunplus 2507L من نوع داكي (DK) حسب صاحب الجهاز.",
+    "لم يُفحص بعد ملف مستخرج من هذا الموديل."
+  ],
+  "sources": [
+    "https://masrawysat.com/receiver/1134"
+  ]
+}

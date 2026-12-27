@@ -7,13 +7,13 @@ import { moveBefore, moveToNumber, ORDER_TEMPLATES, smartOrder } from '../../cor
 import { channelsInScope } from '../../core/ops/satellites';
 import { indexDb, qualityOf, type Channel, type ChannelDb } from '../../core/schema';
 import { ARABIC_NAMES } from '../../data/demo';
+import { useRowHeight } from '../../store/look';
 import { useStudio } from '../../store/studio';
 import { MarkCard } from './MarkPicker';
 import { Badge, Button, Card, Empty, Field, Ltr, Modal, cx } from './ui';
 import { channelsText, num } from '../util';
 
-const ROW = 44;
-const GRID = 'grid grid-cols-[1.75rem_1.75rem_2.75rem_minmax(8rem,1.6fr)_9.5rem_3.5rem_3.5rem_minmax(5.5rem,1fr)_4rem] items-center gap-x-2 max-md:grid-cols-[2rem_2rem_2.75rem_minmax(7rem,1fr)_7.5rem]';
+const GRID = 'grid grid-cols-[1.75rem_1.75rem_2.75rem_minmax(8rem,1.6fr)_9.5rem_3.5rem_3.5rem_minmax(5.5rem,1fr)_4rem] items-center gap-x-2 max-md:grid-cols-[2rem_2rem_2.75rem_minmax(0,1fr)_7.5rem] max-sm:grid-cols-[1.75rem_1.75rem_2.5rem_minmax(0,1fr)_4.5rem] tiny:grid-cols-[1.5rem_2.25rem_minmax(0,1fr)_4.25rem] tiny:gap-x-1';
 const HIDE = 'max-md:hidden';
 
 interface Filters { q: string; kind: '' | 'tv' | 'radio'; cat: string; enc: '' | 'fta' | 'pay'; quality: string; fav: string; issue: '' | Issue | 'any'; only: boolean }
@@ -30,6 +30,7 @@ function useCategories(db: ChannelDb) {
 }
 
 export function ChannelsTab() {
+  const ROW = useRowHeight(28);
   const { db: maybe, selected, select, commit, patchChannels, source, onlySelected, satScope, setSatScope } = useStudio();
   const db = maybe!;
   const [f, setF] = useState<Filters>({ ...NO_FILTER, only: onlySelected });
@@ -100,6 +101,7 @@ export function ChannelsTab() {
     // نُبقي الصف المسحوب مركّبًا حتى لا يفقد المتصفح التقاط المؤشر عند التمرير بعيدًا
     rangeExtractor: (r) => { const base = defaultRangeExtractor(r); return dragRow >= 0 && !base.includes(dragRow) ? [...base, dragRow].sort((a, b) => a - b) : base; },
   });
+  useEffect(() => { v.measure(); }, [ROW, v]);
   const auto = useRef(0);
   const pointerY = useRef(0);
   const indexAt = () => {
@@ -160,8 +162,8 @@ export function ChannelsTab() {
           {JSON.stringify(f) !== JSON.stringify(NO_FILTER) && <Button size="sm" variant="ghost" onClick={() => setF(NO_FILTER)}>مسح</Button>}
         </div>
         <div className="overflow-hidden rounded-lg border bg-surface">
-          <div className={cx(GRID, 'border-b bg-sunken px-2 py-1.5 text-[13px] font-medium text-muted')}>
-            <span />
+          <div className={cx(GRID, 'border-b bg-sunken px-2 py-1 text-[0.8125rem] font-medium text-muted')}>
+            <span className="tiny:hidden" />
             <input type="checkbox" aria-label="تحديد كل الظاهر" className="size-4 justify-self-center accent-petrol-ink" checked={rows.length > 0 && shownSelected === rows.length}
               ref={(el) => { if (el) el.indeterminate = shownSelected > 0 && shownSelected < rows.length; }}
               onChange={() => select(shownSelected === rows.length ? new Set() : new Set(rows.map((r) => r.id)))} />
@@ -177,15 +179,15 @@ export function ChannelsTab() {
                 const iss = issues.get(c.id);
                 return (
                   <div key={c.id} data-row style={{ transform: `translateY(${it.start}px)`, height: ROW }}
-                    className={cx(GRID, 'absolute inset-x-0 top-0 border-b px-2', on ? 'bg-petrol-soft' : 'hover:bg-sunken', drag && (on && selected.has(drag.id) ? true : c.id === drag.id) && 'opacity-40')}>
-                    <button type="button" aria-label={`سحب ${c.name}`} className="grid h-full cursor-grab touch-none place-items-center text-muted active:cursor-grabbing"
+                    className={cx(GRID, 'absolute inset-x-0 top-0 border-b px-2 text-[0.8125rem] leading-5', on ? 'bg-petrol-soft' : 'hover:bg-sunken', drag && (on && selected.has(drag.id) ? true : c.id === drag.id) && 'opacity-40')}>
+                    <button type="button" aria-label={`سحب ${c.name}`} className="grid h-full cursor-grab touch-none tiny:hidden place-items-center text-muted active:cursor-grabbing"
                       onPointerDown={(e) => startDrag(e, c.id)} onPointerMove={moveDrag} onPointerUp={() => endDrag(true)} onPointerCancel={() => endDrag(false)}
                       onKeyDown={(e) => {
                         const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
                         if (d) { e.preventDefault(); commit('نقل قناة واحدة', { ...db, channels: moveToNumber(db.channels, new Set([c.id]), Math.max(1, numbers.get(c.id)! + d)) }); }
                       }}><GripVertical className="size-4" /></button>
                     <input type="checkbox" aria-label={`تحديد ${c.name}`} className="size-4 justify-self-center accent-petrol-ink" checked={on} onChange={() => undefined} onClick={(e) => toggle(c.id, e.shiftKey)} />
-                    <span className="font-mono text-[13px] text-muted tabular-nums">{numbers.get(c.id)}</span>
+                    <span className="font-mono text-[0.8125rem] text-muted tabular-nums">{numbers.get(c.id)}</span>
                     {editing === c.id
                       ? <NameInput value={c.name} onDone={(n) => { setEditing(null); if (n && n !== c.name) patchChannels(`إعادة تسمية ${c.name}`, new Set([c.id]), { name: n }); }} />
                       : (
@@ -197,7 +199,7 @@ export function ChannelsTab() {
                           {iss && <Badge tone="bad">{ISSUE_LABEL[iss[0]]}</Badge>}
                         </button>
                       )}
-                    <span className="min-w-0 truncate" title={t && `${ix.sat.get(t.satId)?.name ?? ''} ${t.freq} ${t.pol} ${t.sr}`}>{t ? <Ltr className="whitespace-nowrap">{t.freq} {t.pol} {t.sr}</Ltr> : '—'}</span>
+                    <span className="min-w-0 truncate" title={t && `${ix.sat.get(t.satId)?.name ?? ''} ${t.freq} ${t.pol} ${t.sr}`}>{t ? <Ltr className="whitespace-nowrap">{t.freq} {t.pol}<span className="max-sm:hidden"> {t.sr}</span></Ltr> : '—'}</span>
                     <Ltr className={cx(HIDE, 'text-right')}>{c.sid || '—'}</Ltr>
                     <span className={cx(HIDE, 'whitespace-nowrap')}><Ltr mono={false}>{c.kind === 'radio' ? 'Radio' : qualityOf(c)}</Ltr></span>
                     <span className={cx(HIDE, 'truncate text-muted')}>{CATEGORIES[cats.get(c.id)!]}</span>
@@ -208,7 +210,7 @@ export function ChannelsTab() {
               {drag && <div className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-coral" style={{ top: drag.over * ROW - 1 }} />}
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-sunken px-3 py-2 text-[13px] text-muted">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-sunken px-3 py-2 text-[0.8125rem] text-muted">
             <span>{filtered ? `${num(rows.length)} من ${num(db.channels.length)}` : channelsText(db.channels.length)}{selected.size > 0 && `، المحدد ${num(selected.size)}`}</span>
             {issues.size > 0 && <button type="button" className="underline underline-offset-4" onClick={() => setDialog('clean')}>{channelsText(issues.size)} تحتاج مراجعة</button>}
           </div>
@@ -226,7 +228,7 @@ function NameInput({ value, onDone }: { value: string; onDone: (v: string | null
   const [v, setV] = useState(value);
   const done = useRef(false);
   const finish = (x: string | null) => { if (!done.current) { done.current = true; onDone(x); } };
-  return <input autoFocus dir="auto" aria-label="اسم القناة" className="field py-1!" value={v} onChange={(e) => setV(e.target.value)} onFocus={(e) => e.target.select()}
+  return <input autoFocus dir="auto" aria-label="اسم القناة" className="field py-0! leading-6" value={v} onChange={(e) => setV(e.target.value)} onFocus={(e) => e.target.select()}
     onBlur={() => finish(v.trim())} onKeyDown={(e) => { if (e.key === 'Enter') finish(v.trim()); if (e.key === 'Escape') { e.stopPropagation(); finish(null); } }} />;
 }
 
@@ -259,7 +261,7 @@ function SidePanel({ openOrder, openClean, openFavs, remove, favCount }: { openO
             <Button type="submit" disabled={!n || !Number(to)}>نقل</Button>
           </form>
           {favCount > 0 && <div>
-            <div className="mb-1 flex items-center justify-between"><span className="text-[13px] font-medium text-muted">المفضلات</span><button type="button" className="text-[13px] text-petrol-ink underline-offset-4 hover:underline" onClick={openFavs}>تغيير الأسماء</button></div>
+            <div className="mb-1 flex items-center justify-between"><span className="text-[0.8125rem] font-medium text-muted">المفضلات</span><button type="button" className="text-[0.8125rem] text-petrol-ink underline-offset-4 hover:underline" onClick={openFavs}>تغيير الأسماء</button></div>
             <div className="grid grid-cols-4 gap-1.5">
               {Array.from({ length: favCount }, (_, i) => {
                 const on = every((c) => !!((c.favs >> i) & 1));
@@ -270,9 +272,9 @@ function SidePanel({ openOrder, openClean, openFavs, remove, favCount }: { openO
             </div>
           </div>}
           <div className="flex flex-wrap gap-1.5">{caps?.lock !== false && flag('lock', 'قفل')}{caps?.skip !== false && flag('skip', source?.tv?.format === 'sony-sdb' ? 'إخفاء' : 'تخطي')}{!caps && flag('scrambled', 'مشفرة')}</div>
-          {f && !f.lock && every((c) => c.lock || c.skip) && <p className="text-[13px] text-warn">القفل والتخطي لا يُكتبان في صيغة هذا الملف، ويُحفظان في CSV وXML وJSON فقط.</p>}
+          {f && !f.lock && every((c) => c.lock || c.skip) && <p className="text-[0.8125rem] text-warn">القفل والتخطي لا يُكتبان في صيغة هذا الملف، ويُحفظان في CSV وXML وJSON فقط.</p>}
           <Button variant="danger" className="w-full" disabled={!n} onClick={remove}>حذف المحدد</Button>
-          {caps && caps.remove !== 'delete' && <p className="text-[13px] text-muted">{caps.remove === 'hide' ? 'هذه الشاشة لا تقبل الحذف من الملف: القناة المحذوفة تُنقل للنهاية وتُخفى.' : 'هذه الشاشة لا تقبل الحذف من الملف: القناة المحذوفة تُنقل للنهاية.'}</p>}
+          {caps && caps.remove !== 'delete' && <p className="text-[0.8125rem] text-muted">{caps.remove === 'hide' ? 'هذه الشاشة لا تقبل الحذف من الملف: القناة المحذوفة تُنقل للنهاية وتُخفى.' : 'هذه الشاشة لا تقبل الحذف من الملف: القناة المحذوفة تُنقل للنهاية.'}</p>}
         </div>
       </Card>
       <Card title="الترتيب والتنظيف">

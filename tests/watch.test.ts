@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { UpdateItem } from '../src/core/updates';
 import { classifyTitle, compatOf, findVersion, isRelevant } from '../scripts/watch/classify';
 import { canonicalUrl, detectNew, type Candidate } from '../scripts/watch/diff';
-import { crawlDelay, decodeBody, parseFeed, parseFolder, parseTemplates, robotsAllows } from '../scripts/watch/fetchers';
+import { crawlDelay, decodeBody, parseFeed, parseFolder, parseReceiver, parseTemplates, robotsAllows } from '../scripts/watch/fetchers';
 
 describe('تصنيف العناوين', () => {
   it('عناوين حقيقية من السوق', () => {
@@ -90,6 +90,26 @@ describe('المصادر', () => {
     expect(c.group).toBe('other-hd'); // «شاشة» هنا شاشة الريسيفر الأمامية
     const f = parseFolder('<title>TRUMAN — مكتبة</title><a class="msf-name" href="https://m.com/files/?f=9">فرعي</a><div class="msf-meta"></div><a class="msf-name msf-fname" href="https://m.com/files/file.php?id=1">a_b.bin</a><div class="msf-meta"><span>3.5 ميجا</span><span>2026/10/07</span></div>', 'https://m.com/files/');
     expect(f).toEqual({ title: 'TRUMAN', folders: [{ id: 9, name: 'فرعي' }], files: [{ title: 'a_b.bin', url: 'https://m.com/files/file.php?id=1', size: 3670016, publishedAt: '2026-10-07T00:00:00.000Z' }] });
+  });
+  it('صفحة جهاز في الموسوعة', () => {
+    const html = `<link rel="canonical" href="https://m.com/receiver/17/x"><div class="dv"><h1>ريسيفر سكوب S TURBO</h1><div class="dv-chips"><span>معالج Sunplus 2507L</span></div>
+      <article class="dv-th new"><small>2026/12/09 · من 17 يوم</small><details class="dv-post"><a class="dv-r" href="/vb/showthread.php?t=9"><b>ملف مدسوس</b></a></details></article><article class="dv-th"><small>2026/12/21 · x</small></article>
+      <section class="dv-box" id="software"><a class="dv-r" href="/vb/login.php?url=x"><span class="t"><b>NaV2_SCOPE_S-TURBO_2507L_1G_16M_SLG1_</b><small>2025/11/01 · اتحمل 40</small></span></a><a class="dv-r" href="/vb/login.php?url=x"><b>scope s turbo</b><small>2025/11/16</small></a></section>
+      <a class="dv-r" href="/dumps/1-a"><b>Scope S-TURBO — بوردة HSH422_AVL2507L_V1.1</b><small>4</small></a><a class="dv-r" href="/dumps/2-b"><b>TIGER X1</b><small>نفس البوردة</small></a>
+      <a class="dv-r" href="/vb/showthread.php?t=1"><b>احدث سوفت ( رسمي ) SCOPE S Turbo Plus 2507L</b></a><a class="dv-r" href="/vb/showthread.php?t=2"><b>محتاج تحويل SCOPE</b></a></div>`;
+    const { library, items } = parseReceiver(html, 'https://m.com/receiver/');
+    expect(library).toEqual({ title: 'ملفات قنوات سكوب S TURBO', aliases: 'معالج Sunplus 2507L', group: 'sunplus-hd', url: 'https://m.com/receiver/17/x', updatedAt: '2026-12-21' });
+    expect(items.map((i) => i.title)).toEqual(['NaV2_SCOPE_S-TURBO_2507L_1G_16M_SLG1_', 'scope s turbo', 'فلاشة Scope S-TURBO — بوردة HSH422_AVL2507L_V1.1', 'احدث سوفت ( رسمي ) SCOPE S Turbo Plus 2507L']);
+    const cls = items.map((i) => classifyTitle(i.title, i));
+    expect(cls[0]).toMatchObject({ brand: 'Scope', model: 'S-Turbo', chipset: '2507L', flashMB: 16, kind: 'firmware' });
+    expect(cls[2]).toMatchObject({ kind: 'flash-dump', model: 'S-Turbo', version: undefined });
+    expect(cls[3]).toMatchObject({ kind: 'firmware', model: 'S-Turbo Plus' });
+    // ملفان في صفحة واحدة لا يُحسبان جديدين كل يوم
+    const cand = items.map((i, k): Candidate => ({ ...cls[k], title: i.title, url: i.url, status: 'review', sourceId: 's', sourceName: 'S', classifiedBy: 'rules' }));
+    const first = detectNew([], cand, '2026-01-01');
+    expect(first).toHaveLength(4);
+    expect(detectNew(first, cand, '2026-01-02')).toEqual([]);
+    expect(() => parseReceiver('<h1>x</h1>', 'https://m.com/')).toThrow();
   });
   it('الترميز ومهلة الزحف', () => {
     const b = Uint8Array.from([...'<?xml version="1.0" encoding="windows-1256"?>'].map((c) => c.charCodeAt(0)).concat(0xe3, 0xe1, 0xdd));

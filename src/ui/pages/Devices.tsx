@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { TV_BRANDS, TV_GUIDE, TV_UNSUPPORTED } from '../../data/tv';
-import { allDevices, matchesDevice, useApp } from '../../store/app';
+import { itemText, matchesDevice } from '../../core/follow';
+import { allDevices, useApp } from '../../store/app';
+import { FollowBar } from '../components/Follow';
 import type { DeviceProfile } from '../../profiles/device';
 import { Badge, Card, Empty, Ltr, Notice, PageHead, StatusBadge, cx } from '../components/ui';
 
@@ -18,7 +20,8 @@ export function Devices() {
   return (
     <div>
       <PageHead title="الأجهزة والشاشات">بيانات كل جهاز وحالة محوله. الحقول المكتوب فيها «غير محدد» لم يؤكدها مصدر، فتُدخلها أنت من شاشة معلومات الجهاز.</PageHead>
-      <div className="grid gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <div className="mb-5"><FollowBar scope={false} /></div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <div className="space-y-2">
           <input className="field" aria-label="بحث في الأجهزة" placeholder="بحث بالموديل أو المعالج" value={q} onChange={(e) => setQ(e.target.value)} />
           <ul className="space-y-1.5">
@@ -32,7 +35,7 @@ export function Devices() {
           </ul>
           {!shown.length && <Empty title="لا جهاز بهذا الاسم"><a className="underline" href="#profiles">أضف ملف تعريف له</a></Empty>}
         </div>
-        <DeviceDetail d={d} related={(['exact', 'near'] as const).flatMap((m) => (updates?.items ?? []).filter((u) => matchesDevice(d, [u.title, u.brand, u.model, u.folder].join(' ')) === m).slice(0, 5).map((u) => ({ ...u, near: m === 'near' })))} />
+        <DeviceDetail d={d} related={(['exact', 'near'] as const).flatMap((m) => (updates?.items ?? []).filter((u) => u.kind !== 'tv' && matchesDevice(d, itemText(u), u.kind === 'channels') === m).slice(0, 5).map((u) => ({ ...u, near: m === 'near' })))} />
       </div>
       <section className="mt-8 space-y-4">
         <h2 className="text-xl font-semibold">الشاشات</h2>
@@ -43,7 +46,7 @@ export function Devices() {
             <li key={b.name} className="border-b px-4 py-3">
               <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{b.ar} <Ltr mono={false} className="font-normal text-muted">{b.name}</Ltr></span>{b.formats.length ? <Badge tone="good">لها محرر</Badge> : <Badge>حسب ملف الموديل</Badge>}</div>
               {b.formats.length > 0 && <p className="flex flex-wrap gap-x-3">{[...new Set(b.formats.map((f) => TV_GUIDE.find((g) => g.formats.includes(f))!.file))].map((f) => <Ltr key={f}>{f}</Ltr>)}</p>}
-              <p className="text-[13px] text-muted">{b.where}.{b.note && ` ${b.note}`}</p>
+              <p className="text-[0.8125rem] text-muted">{b.where}.{b.note && ` ${b.note}`}</p>
             </li>
           ))}</ul>
         </Card>

@@ -4,7 +4,7 @@ import { canDownload, runSafetyGate } from '../src/core/export/safety';
 import type { ExportContext } from '../src/core/export/types';
 import { BUILTIN_DEVICES, parseProfileJson } from '../src/profiles/registry';
 import { ADAPTER_IDS } from '../src/core/export/adapters';
-import { CRC_PROFILE, DB15, handmadeDb15 } from './helpers';
+import { CRC_PROFILE, DB15, HSP, handmadeDb15 } from './helpers';
 
 const dev = (id: string) => BUILTIN_DEVICES.find((d) => d.id === id)!;
 const ID = { chipset: '1506T', flashMB: 4, hardwareId: 'HW-1' };
@@ -50,10 +50,24 @@ describe('بوابة الأمان', () => {
     expect(sev(ctx({ device: dev('sunplus-2507l'), target: id, origin: id }), 'hevc')).toBeUndefined();
   });
   it('ملف HSP V3 لجهاز HSP V2 يتطلب تأكيدًا', () => {
-    const c = ctx({ device: dev('foetec-hsp-v2') });
+    const bytes = handmadeDb15(92, 32);
+    const c = ctx({ device: dev('foetec-hsp-v2'), db: parseBinary(HSP, bytes).db, reference: { name: 'db.bin', bytes, profile: HSP } });
     expect(sev(c, 'hsp')).toBe('pass');
     c.reference!.name = 'Vanilla_HSP_V3.bin';
     expect(sev(c, 'hsp')).toBe('confirm');
+    const v1 = handmadeDb15(88, 32);
+    expect(sev({ ...c, db: parseBinary(HSP, v1).db, reference: { name: 'db.bin', bytes: v1, profile: HSP } }, 'hsp')).toBe('block');
+  });
+  it('S-Turbo وPlus: داكي 2507L مقبول وفانيلا مرفوض', () => {
+    const id = { chipset: '2507L', flashMB: 16, hardwareId: 'A' };
+    for (const d of ['scope-s-turbo', 'scope-s-turbo-plus']) {
+      const c = ctx({ device: dev(d), target: id, origin: id });
+      expect(runSafetyGate(c).level).toBe('warn');
+      const hsp = handmadeDb15(92, 32);
+      expect(sev({ ...c, reference: { name: 'x', bytes: hsp, profile: HSP } }, 'format')).toBe('block');
+      const ms = handmadeDb15(96);
+      expect(sev({ ...c, db: parseBinary(DB15, ms).db, reference: { name: 'x', bytes: ms, profile: DB15 } }, 'dk')).toBe('confirm');
+    }
   });
   it('يصرّح بما لن يُكتب وبالأسماء المختصرة', () => {
     const c = ctx();

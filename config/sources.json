@@ -25,6 +25,7 @@
         { "id": 664, "kind": "channels", "brand": "Truman", "depth": 2 },
         { "id": 1611, "kind": "tv", "depth": 1 }
       ] },
+    { "id": "masrawysat-receivers", "name": "مصراوي سات: موسوعة الريسيفرات", "type": "msf-receivers", "url": "https://masrawysat.com/receiver/", "trust": "community", "receivers": [17, 1134, 698, 1303, 426] },
     { "id": "tatoufdz", "name": "Tatouf Dz", "type": "rss", "url": "https://www.tatoufdz.net/feeds/posts/default?alt=rss&max-results=100", "trust": "community" },
     { "id": "flash-receiver", "name": "مصراوي سات: الفلاشات", "type": "rss", "url": "https://flash-receiver.masrawysat111.com/feeds/posts/default?alt=rss", "trust": "community" },
     { "id": "masrawysat111", "name": "مدونة مصراوي سات", "type": "rss", "url": "https://www.masrawysat111.com/feeds/posts/default?alt=rss", "trust": "community" }

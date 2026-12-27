@@ -1,14 +1,15 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { binaryProfileSchema, type BinaryProfile } from '../core/binary/profile';
+import { matchesDevice, NO_WATCH, resolveFollowed, type WatchRule } from '../core/follow';
 import type { LibraryFile, StatusFile, UpdatesFile } from '../core/updates';
 import { deviceProfileSchema, type DeviceProfile } from '../profiles/device';
 import { BUILTIN_BINARY, BUILTIN_DEVICES, type ParsedProfile } from '../profiles/registry';
 
-export interface WatchRule { chipsets: string[]; brands: string[] }
 interface Local { devices: DeviceProfile[]; binaries: BinaryProfile[]; watch: WatchRule; seenAt: string | null }
 
 const KEY = 'receiver-hub/settings';
-const EMPTY: Local = { devices: [], binaries: [], watch: { chipsets: [], brands: [] }, seenAt: null };
+const EMPTY: Local = { devices: [], binaries: [], watch: NO_WATCH, seenAt: null };
 
 /** كل ما يُقرأ من التخزين المحلي أو نسخة احتياطية يمر على التحقق؛ والتالف منه يُتجاهل. */
 export function sanitizeLocal(x: unknown): Local {
@@ -19,7 +20,7 @@ export function sanitizeLocal(x: unknown): Local {
   return {
     devices: ok<DeviceProfile>(o.devices, (v) => deviceProfileSchema.safeParse(v)),
     binaries: ok<BinaryProfile>(o.binaries, (v) => binaryProfileSchema.safeParse(v)),
-    watch: { chipsets: strings(o.watch?.chipsets), brands: strings(o.watch?.brands) },
+    watch: { chipsets: strings(o.watch?.chipsets), brands: strings(o.watch?.brands), devices: strings(o.watch?.devices), tvs: strings(o.watch?.tvs), chosen: o.watch?.chosen === true },
     seenAt: typeof o.seenAt === 'string' ? o.seenAt : null,
   };
 }
@@ -30,6 +31,9 @@ interface AppState extends Local {
   status: StatusFile | null;
   library: LibraryFile | null;
   updatesError: string | null;
+  /** عرض كل الأجهزة مؤقتًا بدل المتابَعة فقط */
+  showAll: boolean;
+  setShowAll(v: boolean): void;
   saveProfile(p: ParsedProfile): void;
   removeProfile(kind: 'device' | 'binary', id: string): void;
   setWatch(w: WatchRule): void;
@@ -46,9 +50,14 @@ export const useApp = create<AppState>((set, get) => {
     try { localStorage.setItem(KEY, JSON.stringify(exportLocal())); } catch { /* التخزين ممتلئ أو محظور */ }
   };
   return {
-    ...load(), updates: null, status: null, library: null, updatesError: null, exportLocal,
+    ...load(), updates: null, status: null, library: null, updatesError: null, showAll: false, setShowAll: (showAll) => set({ showAll }), exportLocal,
     saveProfile(p) {
-      if (p.kind === 'device') update({ devices: [...get().devices.filter((d) => d.id !== p.profile.id), p.profile] });
+      if (p.kind === 'device') {
+        const { devices, watch } = get();
+        // جهاز أضافه المستخدم بنفسه يدخل متابعته
+        const isNew = !allDevices(devices).some((d) => d.id === p.profile.id);
+        update({ devices: [...devices.filter((d) => d.id !== p.profile.id), p.profile], watch: isNew && watch.chosen ? { ...watch, devices: [...watch.devices, p.profile.id] } : watch });
+      }
       else update({ binaries: [...get().binaries.filter((d) => d.id !== p.profile.id), p.profile] });
     },
     removeProfile(kind, id) {
@@ -77,9 +86,10 @@ const overlay = <T extends { id: string }>(base: T[], custom: T[]) => [...base.f
 export const allDevices = (custom: DeviceProfile[]) => overlay(BUILTIN_DEVICES, custom).sort((a, b) => a.priority - b.priority || a.model.localeCompare(b.model));
 export const allBinaries = (custom: BinaryProfile[]) => overlay(BUILTIN_BINARY, custom);
 
-/** exact: النص يذكر الموديل نفسه. near: نفس الماركة أو العائلة، وقد يخص موديلًا آخر. */
-export function matchesDevice(d: Pick<DeviceProfile, 'manufacturer' | 'model' | 'matchTerms' | 'relatedTerms'>, text: string): 'exact' | 'near' | null {
-  const t = text.toLowerCase().replace(/_/g, ' ');
-  const has = (terms: string[]) => terms.some((w) => t.includes(w.toLowerCase()));
-  return has([...d.matchTerms, `${d.manufacturer} ${d.model}`]) ? 'exact' : has(d.relatedTerms) ? 'near' : null;
+export { matchesDevice };
+
+export function useFollowed() {
+  const watch = useApp((s) => s.watch);
+  const custom = useApp((s) => s.devices);
+  return useMemo(() => resolveFollowed(watch, allDevices(custom), custom.map((d) => d.id)), [watch, custom]);
 }

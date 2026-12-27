@@ -27,14 +27,20 @@ export const foetecHspV2 = templateAdapter('foetec-hsp-v2', 'Foetec Sunplus HSP 
   const { info } = parseBinary(ctx.reference.profile, ctx.reference.bytes);
   const named = /hsp[\s._-]*v(\d)/i.exec(ctx.reference.name);
   const word = `0x${(info.versionWord ?? 0).toString(16).toUpperCase()}`;
+  if (info.recordSize === 88) return [{ id: 'hsp', severity: 'block', title: 'الملف المرجعي HSP V1', detail: 'هذا الجهاز يقبل HSP V2 فقط، والنسختان غير متبادلتين.' }];
   if (named && named[1] !== '2')
     return [{ id: 'hsp', severity: 'confirm', title: `اسم الملف المرجعي يشير إلى HSP V${named[1]}`, detail: 'نسخ HSP ليست بديلة لبعضها. استخدم ملفًا مستخرجًا من جهازك.' }];
   return [{ id: 'hsp', severity: 'pass', title: 'معرّف النسخة محفوظ', detail: `كلمة الترويسة ${word} وسجل القناة ${info.recordSize} بايت يُنقلان كما هما من الملف المرجعي.` }];
 });
 
-export const scopeSTurbo = templateAdapter('scope-s-turbo', 'Scope S-Turbo', () => [{
-  id: 'unverified', severity: 'warn', title: 'الموديل غير موثق', detail: 'لا توجد مصادر عامة تؤكد صيغة S-Turbo. الاعتماد كامل على الملف المرجعي من جهازك.',
-}]);
+/** الموديلان بمعالج 2507L داكي. الملفات الشقيقة بسجل أطول (Multistream) لا تُقبل دون تأكيد. */
+export const scopeSTurbo = templateAdapter('scope-s-turbo', 'Scope S-Turbo', (ctx) => {
+  const out = familyCheck(/2507L/, 'المعالج ليس 2507L')(ctx);
+  if (!ctx.reference) return out;
+  const { info } = parseBinary(ctx.reference.profile, ctx.reference.bytes);
+  if (info.recordSize !== 92) out.push({ id: 'dk', severity: 'confirm', title: 'الملف المرجعي ليس داكي عادي', detail: `الملف من نوع ${info.recordLabel}، والمعروف لهذا الموديل Normal DK. تأكد أنه خارج من جهازك.` });
+  return out;
+});
 
 export const genericTemplate = templateAdapter('template-injection', 'حقن عام داخل ملف مرجعي');
 

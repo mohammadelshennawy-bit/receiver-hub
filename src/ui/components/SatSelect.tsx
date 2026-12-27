@@ -23,7 +23,7 @@ export function SatSelect() {
   const outside = inside ? db.channels.filter((c) => c.tpId && !inside.has(c.id)).length : 0;
   const chip = (id: SatScope, label: string, n?: number) => (
     <button key={id} type="button" aria-pressed={satScope === id} onClick={() => setSatScope(id)}
-      className={cx('min-h-9 rounded-full border px-3 pointer-coarse:min-h-11', satScope === id ? 'border-petrol-ink bg-petrol-soft font-medium text-petrol-ink' : 'bg-surface hover:bg-petrol-soft')}><bdi>{label}</bdi>{n !== undefined && <span className="ms-1.5 text-[13px] text-muted tabular-nums">{num(n)}</span>}</button>
+      className={cx('min-h-9 rounded-full border px-3 pointer-coarse:min-h-11', satScope === id ? 'border-petrol-ink bg-petrol-soft font-medium text-petrol-ink' : 'bg-surface hover:bg-petrol-soft')}><bdi>{label}</bdi>{n !== undefined && <span className="ms-1.5 text-[0.8125rem] text-muted tabular-nums">{num(n)}</span>}</button>
   );
   const present = inFile.filter((x) => x.has);
   const chosenMissing = COMMON_SATS.some((s) => s.id === satScope) && !present.some((x) => x.s.id === satScope);

@@ -2,11 +2,12 @@ import { binaryProfileSchema } from '../src/core/binary/profile';
 import { BUILTIN_BINARY } from '../src/profiles/registry';
 
 export const DB15 = BUILTIN_BINARY.find((p) => p.id === 'sunplus-db15')!;
+export const HSP = BUILTIN_BINARY.find((p) => p.id === 'sunplus-hsp')!;
 
 /** عينة db15 مكتوبة يدويًا بايتًا بايتًا، مستقلة عن محرك الكتابة، مع قيم غريبة في الحقول غير المعروفة. */
-export function handmadeDb15(recordSize = 92): Uint8Array {
+export function handmadeDb15(recordSize = 92, tpSize = 36): Uint8Array {
   const [sats, tps, tv, radio] = [2, 3, 4, 1];
-  const b = new Uint8Array(24 + sats * 36 + tps * 36 + (tv + radio) * recordSize);
+  const b = new Uint8Array(24 + sats * 36 + tps * tpSize + (tv + radio) * recordSize);
   const v = new DataView(b.buffer);
   const txt = (at: number, s: string) => [...s].forEach((c, i) => { b[at + i] = c.charCodeAt(0); });
   txt(0, 'db15');
@@ -19,8 +20,8 @@ export function handmadeDb15(recordSize = 92): Uint8Array {
   }
   for (const [f, sat, pol] of [[11766, 0, 1], [11747, 0, 0], [12284, 1, 0]] as const) {
     txt(at, `TP${f}`); v.setUint16(at + 16, f, true); v.setUint16(at + 18, 27500, true); v.setUint16(at + 20, sat, true); v.setUint16(at + 22, 7, true);
-    b[at + 24] = pol; for (let i = 25; i < 36; i++) b[at + i] = 0xc0 + i;
-    at += 36;
+    b[at + 24] = pol; for (let i = 25; i < tpSize; i++) b[at + i] = 0xc0 + i;
+    at += tpSize;
   }
   const chan = (kind: number, name: number[] | string, tp: number, sid: number, codec: number, scr = 0) => {
     b[at] = 0x81; b[at + 1] = kind;

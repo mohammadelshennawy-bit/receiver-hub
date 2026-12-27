@@ -1,17 +1,19 @@
+import { RECEIVER_BRANDS } from '../../src/core/brands';
 import type { Compat, UpdateKind } from '../../src/core/updates';
 
 export interface Classification { brand?: string; model?: string; chipset?: string; version?: string; flashMB?: number; kind: UpdateKind; confidence: number; notes?: string }
 
 const BRANDS: [string, RegExp][] = [
-  ['Truman', /truman|ترومان|تورمان/i], ['Scope', /\bscope\b|سكوب|\bg-?(candy|king|infinity)\b/i], ['Fortec', /fort?ec|foetec|فورتك|فورتيك|فوتيك/i], ['Nova', /\bnova\b|نوفا(?!تك)/i],
-  ['Senator', /senator|سيناتور|سناتور|سينتور/i], ['Qmax', /q-?max|كيو ?ماكس/i], ['Starnet', /star ?net|ستار ?نت/i], ['Tiger', /\btiger\b|تايجر/i],
-  ['Spider', /\bspider\b|سبايدر/i], ['Redline', /red ?line|ريد ?لاين/i], ['Astra', /\bastra\b(?! ?19)|استرا/i], ['Salik', /\bsalik\b|سالك/i],
-  ['LG', /\blg\b|ال ?جي/i], ['Samsung', /samsung|سامسونج|سامسونغ/i], ['Sony', /\bsony\b|سوني/i], ['Toshiba', /toshiba|توشيبا|تورنيدو|tornado/i], ['Hitech', /hi-?tech|هاي ?تك/i],
+  ...RECEIVER_BRANDS.map((b): [string, RegExp] => [b.name, b.re]),
+  ['LG', /\blg\b|ال ?جي/i], ['Samsung', /samsung|سامسونج|سامسونغ/i], ['Sony', /\bsony\b|سوني/i], ['Toshiba', /toshiba|توشيبا|تورنيدو|tornado/i],
 ];
 const MODELS: [string, string, RegExp][] = [
   ['Truman', 'TM-8K', /\btm[\s-]*8k\b/i], ['Truman', 'TM-1K', /\btm[\s-]*1k\b/i], ['Scope', 'S-Mini', /\bs[\s-]mini\b/i], ['Scope', 'S-EVO', /\bs[\s-]evo\b/i],
   ['Scope', 'G-King', /\bg-king\b/i], ['Scope', 'G-Candy', /\bg-candy\b/i], ['Scope', 'G-Infinity', /\bg-infinity\b/i],
-  ['Truman', 'TM-iWatch', /i[\s-]?watch|اي ?واتش/i], ['Scope', 'S-Turbo', /s[\s-]?turbo|تيربو/i],
+  ['Truman', 'TM-iWatch', /i[\s-]?watch|[اآ]ي[\s-]?وات?ش/i],
+  // «تيربو» وحدها موديل عند Starnet أيضًا، فلا تكفي دون سكوب
+  ['Scope', 'S-Turbo Plus', /(?:(?<![a-z0-9])s[\s-]?turbo|(?:scope|سكوب).{0,12}(?:turbo|ت[يو]?ربو))[\s-]*(?:plus|\+|بل[سص])/i],
+  ['Scope', 'S-Turbo', /(?<![a-z0-9])s[\s-]?turbo|(?:scope|سكوب).{0,12}(?:turbo|ت[يو]?ربو)/i],
   ['Fortec', '777 PLUS', /777\s*(plus|بلس)|hsp06tv1s4/i], ['', 'Sunplus HSP V2', /hsp[\s._-]*v2/i],
 ];
 // بعض الملفات مرقّمة برقم ملتصق بالمعالج، مثل 51506HV
@@ -51,14 +53,17 @@ export function classifyTitle(raw: string, hint: { context?: string; kind?: Upda
   let chips = chipsIn(title);
   if (!chips.length) chips = chipsIn(context).slice(0, 1);
   if (!chips.length && hw) chips = [`1506${hw[1].toUpperCase()}`];
-  const model = MODELS.find(([, , re]) => re.test(title));
-  const brand = BRANDS.find(([, re]) => re.test(title))?.[0] ?? (model?.[0] || hint.brand || BRANDS.find(([, re]) => re.test(context))?.[0]);
+  const named = BRANDS.find(([, re]) => re.test(title))?.[0];
+  // موديل ماركة أخرى لا يُنسب إلى الماركة المذكورة في العنوان
+  const model = MODELS.find(([b, , re]) => (!b || !named || b === named) && re.test(title));
+  const brand = named ?? (model?.[0] || hint.brand || BRANDS.find(([, re]) => re.test(context))?.[0]);
   const tv = /شاش[ةه]|شاشات|\bTLL\b|\bscm\b/i.test(title);
   const channels = /ملفات? ?(ال)?قنوات|قنوات|channel|settings/i.test(title);
   const dump = /فلاش[ةه]|full ?flash|\bdump\b|rom_/i.test(title);
   const firmware = /سوفت|سوفتوير|firmware|software|تحديث (جهاز|رسيفر|ريسيفر)|تحويل/i.test(title);
   const kind: UpdateKind = dump && hint.kind !== 'channels' ? 'flash-dump' : tv && channels ? 'tv' : channels ? 'channels' : firmware ? 'firmware' : hint.kind ?? 'unknown';
-  const version = findVersion(title);
+  // رقم البوردة ينتهي بنسختها، وهي ليست إصدار السوفت
+  const version = findVersion(title.replace(/بوردة.*$/, ''));
   const flash = /(?<![\d.])(4|8|16)M(?:B)?(?![a-z0-9])/i.exec(title);
   const confidence = Math.min(1, (kind !== 'unknown' ? 0.35 : 0) + (chips.length ? 0.2 : 0) + (brand ? 0.15 : 0) + (model ? 0.2 : 0) + (version ? 0.1 : 0));
   return {

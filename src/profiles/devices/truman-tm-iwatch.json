@@ -4,7 +4,8 @@
   "manufacturer": "Truman",
   "model": "TM-iWatch",
   "aliases": ["TM iWatch", "TM-I WATCH", "ترومان iwatch", "ترومان اي واتش"],
-  "matchTerms": ["iwatch", "i watch"],
+  "matchTerms": ["iwatch", "i watch", "i-watch", "اي واتش", "آي واتش"],
+  "channelTerms": ["داكي", "داكى", "daky", "dk-t", "dk-otp", "dk normal"],
   "relatedTerms": ["truman", "ترومان", "تورمان"],
   "variants": [
     { "chipset": "1506T", "flashMB": 4 },
@@ -13,7 +14,7 @@
     { "chipset": "1506F", "flashMB": 8 },
     { "chipset": "1506TV", "flashMB": 4 },
     { "chipset": "1506TV", "flashMB": 8 },
-    { "chipset": "1506HV", "flashMB": 4, "note": "نسخة متداولة في المنتديات باسم 1506HV_512M_4M" }
+    { "chipset": "1506HV", "flashMB": 4, "note": "بوردة MP2_AVL1506HV_LYL_V2.0 في موسوعة مصراوي سات" }
   ],
   "softwareFamilies": [],
   "channelExtensions": [".bin"],
@@ -21,7 +22,7 @@
   "adapter": {
     "id": "sunplus-1506",
     "status": "needs-template",
-    "binaryProfiles": ["sunplus-db15"],
+    "binaryProfiles": ["sunplus-db15", "sunplus-hsp"],
     "note": "الحقن داخل ملف db.bin المستخرج من جهازك. لم يُختبر بعد على جهاز فعلي."
   },
   "safety": { "maxChannels": 5980, "maxTransponders": 2500 },
@@ -30,6 +31,7 @@
     "الحد الأقصى 5980 قناة و2500 تردد مأخوذ من قراءة فلاش 4MB لمعالج 1506F."
   ],
   "sources": [
+    "https://masrawysat.com/receiver/698",
     "https://muasafat-devices.masrawysat111.com/2022/10/truman-tm-i-watch.html",
     "https://masrawysat.com/vb/showthread.php?t=3298559"
   ]

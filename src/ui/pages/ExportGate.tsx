@@ -8,9 +8,10 @@ import { guideOf } from '../components/TvSettings';
 import { toCsv, toJson, toM3u, toXml } from '../../core/formats/generic';
 import { writeSatcoDx } from '../../core/formats/satcodx';
 import { sha256Hex } from '../../core/bytes';
+import { cleanFileName, describeFile } from '../../core/ops/filename';
 import { summarizeChanges, type ChangeSummary } from '../../core/ops/changes';
 import type { DeviceProfile } from '../../profiles/device';
-import { allBinaries, allDevices, useApp } from '../../store/app';
+import { allBinaries, allDevices, useApp, useFollowed } from '../../store/app';
 import { useStudio, type SourceFile } from '../../store/studio';
 import type { ChannelDb } from '../../core/schema';
 import { Button, Card, Empty, Field, Ltr, Notice, PageHead, StatusBadge, cx } from '../components/ui';
@@ -48,7 +49,7 @@ function Changes({ c }: { c: ChangeSummary }) {
   return (
     <dl className="divide-y">{rows.filter((r) => r[1]).map(([k, n, names]) => (
       <div key={k} className="py-2 first:pt-0"><div className="flex justify-between gap-3"><dt>{k}</dt><dd className="font-semibold tabular-nums">{num(n)}</dd></div>
-        {names.length > 0 && <details><summary className="text-[13px] text-petrol-ink">عرض الأسماء</summary><ul className="mt-1 max-h-48 overflow-auto text-[13px]">{names.slice(0, 200).map((x, i) => <li key={i}><bdi>{x}</bdi></li>)}</ul></details>}</div>
+        {names.length > 0 && <details><summary className="text-[0.8125rem] text-petrol-ink">عرض الأسماء</summary><ul className="mt-1 max-h-48 overflow-auto text-[0.8125rem]">{names.slice(0, 200).map((x, i) => <li key={i}><bdi>{x}</bdi></li>)}</ul></details>}</div>
     ))}</dl>
   );
 }
@@ -74,7 +75,7 @@ const Checks = ({ checks }: { checks: { id: string; severity: Severity; title: s
 
 function Backup({ db, source }: { db: ChannelDb; source: SourceFile }) {
   const [error, setError] = useState<string | null>(null);
-  const save = (fn: () => string | Uint8Array, ext: string, mime?: string) => { try { download(fn(), dated(source.name, ext), mime); setError(null); } catch (e) { setError((e as Error).message); } };
+  const save = (fn: () => string | Uint8Array, ext: string, mime?: string) => { try { download(fn(), source.merged && !source.tv ? `${stemOf(source.name)}.${ext}` : dated(source.name, ext), mime); setError(null); } catch (e) { setError((e as Error).message); } };
   return (
     <Card title="نسخ احتياطي ونقل">
       <p className="mb-3 text-muted">لا تُحمَّل هذه الملفات على الجهاز. نسخة <Ltr>JSON</Ltr> وحدها تحفظ كل بيانات القائمة.</p>
@@ -86,7 +87,7 @@ function Backup({ db, source }: { db: ChannelDb; source: SourceFile }) {
         {source.format === 'satcodx' && <Button className="col-span-2" onClick={() => save(() => writeSatcoDx(db.channels).bytes, 'sdx')}><Ltr>SatcoDX .sdx</Ltr></Button>}
       </div>
       {error && <div className="mt-3"><Notice tone="bad">{error}</Notice></div>}
-      <p className="mt-3 text-[13px] text-muted">{channelsText(db.channels.length)} ستُكتب.</p>
+      <p className="mt-3 text-[0.8125rem] text-muted">{channelsText(db.channels.length)} ستُكتب.</p>
     </Card>
   );
 }
@@ -112,7 +113,7 @@ function TvGate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; b
   return (
     <div className="space-y-5">
       <PageHead title="بوابة التصدير">يُكتب التعديل داخل نسخة من ملف شاشتك نفسه، ثم يُعاد قراءة الناتج ومقارنته بقائمتك قبل إتاحة التحميل.</PageHead>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_25rem]">
+      <div className="grid items-start grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="min-w-0 space-y-5">
           <Card title="ملف الشاشة"><p><Ltr className="break-all">{source.name}</Ltr></p><p className="text-muted"><bdi>{tv.label}</bdi>{tv.model && <>، موديل <Ltr>{tv.model}</Ltr></>}</p><p className="mt-2">حمّل الناتج على الشاشة التي صدّرت هذا الملف فقط. ملفات الشاشات لا تُنقل بين الموديلات.</p></Card>
           {res ? <Checks checks={res.checks} /> : <Card><p className="text-muted">يجري الفحص…</p></Card>}
@@ -132,8 +133,8 @@ function TvGate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; b
               {res?.bytes && left > 0 && <p className="text-warn">بقي {left} من إعدادات الشاشة لم تؤكدها.</p>}
               <Button variant="primary" className="w-full" disabled={!ready} onClick={() => void save(dated(source.name, ext))}>تحميل بالتاريخ</Button>
               <Button className="w-full" disabled={!ready} onClick={() => void save(source.name)}>تحميل بالاسم الأصلي</Button>
-              <p className="text-[13px] text-muted">نسخة التاريخ للحفظ عندك. الشاشة تتعرف على الملف باسمه الأصلي <Ltr className="break-all">{source.name}</Ltr>، فانسخه إلى الفلاشة بهذا الاسم.</p>
-              {saved && <Notice tone="good" title="بدأ التحميل"><Ltr className="block break-all">{saved.name}</Ltr><span className="block text-[13px] break-all">SHA-256: <Ltr>{saved.sha}</Ltr></span></Notice>}
+              <p className="text-[0.8125rem] text-muted">نسخة التاريخ للحفظ عندك. الشاشة تتعرف على الملف باسمه الأصلي <Ltr className="break-all">{source.name}</Ltr>، فانسخه إلى الفلاشة بهذا الاسم.</p>
+              {saved && <Notice tone="good" title="بدأ التحميل"><Ltr className="block break-all">{saved.name}</Ltr><span className="block text-[0.8125rem] break-all">SHA-256: <Ltr>{saved.sha}</Ltr></span></Notice>}
             </div>
           </Card>
           <Backup db={db} source={source} />
@@ -143,10 +144,28 @@ function TvGate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; b
   );
 }
 
+/** اسم الملف الناتج: يقترح وصفًا لمحتواه، ويمكن تعديله. */
+function useFileName(db: ChannelDb, source: SourceFile, model: string) {
+  const [lang, setLang] = useState<'ar' | 'en'>('ar');
+  const [typed, setTyped] = useState<string | null>(null);
+  const auto = useMemo(() => describeFile(db, { merged: !!source.merged, device: model, day: cairoDay(new Date()), lang }), [db, source, model, lang]);
+  const stem = cleanFileName((typed ?? auto).replace(/\.bin$/i, '')) || auto;
+  const field = (
+    <div>
+      <Field label="اسم الملف"><input className="field" dir="auto" value={typed ?? auto} onChange={(e) => setTyped(e.target.value)} /></Field>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-muted"><span>يُحفظ بامتداد <Ltr>.bin</Ltr></span><button type="button" className="min-h-8 text-petrol-ink underline underline-offset-4" onClick={() => { setTyped(null); if (typed === null) setLang(lang === 'ar' ? 'en' : 'ar'); }}>{typed !== null ? 'الاسم المقترح' : lang === 'ar' ? 'اسم بالإنجليزية' : 'اسم بالعربية'}</button></div>
+    </div>
+  );
+  return { name: `${stem}.bin`, field };
+}
+
 function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; baseline: ChannelDb }) {
   const { devices: customDevices, binaries } = useApp();
-  const devices = useMemo(() => allDevices(customDevices), [customDevices]);
-  const [deviceId, setDeviceId] = useState(devices[0].id);
+  const followed = useFollowed();
+  const latest = useStudio((s) => s.latest);
+  // المتابَعة أولًا
+  const devices = useMemo(() => [...followed.devices, ...allDevices(customDevices).filter((d) => !followed.devices.includes(d))], [customDevices, followed]);
+  const { target: deviceId, setTarget: setDeviceId } = useStudio();
   const device = devices.find((d) => d.id === deviceId) ?? devices[0];
   const [target, setTarget] = useState(NONE);
   const [same, setSame] = useState(false);
@@ -158,7 +177,18 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
   const [saved, setSaved] = useState<{ name: string; sha: string; size: number } | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  const reference = useMemo<ReferenceFile | null>(() => custom ?? (source.binary ? { name: source.name, bytes: source.binary.template, profile: source.binary.profile, synthetic: source.synthetic } : null), [custom, source]);
+  // الملفات المفتوحة الصالحة كمرجع: أساس المدمج أولًا، ثم الملف الآخر. يُقترح ما تطابق صيغته الجهاز.
+  const refs = useMemo(() => {
+    const m = source.merged, other = m && latest?.source.name === m.latest ? latest.source : null;
+    const list = m ? [m.original.source, other] : [source];
+    const base = source.binary?.template;
+    return list.flatMap((s): ReferenceFile[] => (s?.binary ? [{ name: s.name, bytes: s.binary.template, profile: s.binary.profile, synthetic: s.synthetic }] : []))
+      .sort((a, b) => Number(b.bytes === base) - Number(a.bytes === base));
+  }, [source, latest]);
+  const [refAt, setRefAt] = useState<number | null>(null);
+  const accepted = device.adapter.binaryProfiles;
+  const reference = useMemo<ReferenceFile | null>(() => custom ?? (refAt === null ? undefined : refs[refAt]) ?? refs.find((r) => !accepted.length || accepted.includes(r.profile.id)) ?? refs[0] ?? null, [custom, refs, refAt, accepted]);
+  const file = useFileName(db, source, device.model);
   const changes = useMemo(() => summarizeChanges(baseline, db), [baseline, db]);
   const gate = useMemo(() => runSafetyGate({ db, device, target, origin: same ? target : origin, reference }), [db, device, target, origin, same, reference]);
   // أي تغيير في المدخلات يلغي الإقرار السابق: لا يُقبل إقرار على فحص قديم
@@ -168,7 +198,7 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
   const ready = canDownload(gate, ack, typed, device.model);
   const save = async () => {
     if (!gate.result || !ready) return;
-    const name = `${reference?.synthetic ? 'DEMO_NOT_FOR_DEVICE_' : ''}${dated(source.name.replace(/^DEMO_/, ''), 'bin')}`;
+    const name = `${source.synthetic || reference?.synthetic ? 'DEMO_NOT_FOR_DEVICE_' : ''}${file.name}`;
     download(gate.result.bytes, name);
     setSaved({ name, sha: await sha256Hex(gate.result.bytes), size: gate.result.bytes.length });
   };
@@ -184,11 +214,11 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
   return (
     <div className="space-y-5">
       <PageHead title="بوابة التصدير">يُحقن التعديل داخل ملف مستخرج من جهازك، ثم يُعاد قراءة الناتج والتحقق منه قبل إتاحة التحميل.</PageHead>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_25rem]">
+      <div className="grid items-start grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="min-w-0 space-y-5">
           <Card title="الجهاز المستهدف" action={<StatusBadge status={device.adapter.status} />}>
             <div className="space-y-4">
-              <Field label="الموديل" hint={device.adapter.note}><select className="field" value={device.id} onChange={(e) => { setDeviceId(e.target.value); setTarget(NONE); setOrigin(NONE); setSame(false); }}>{devices.map((d) => <option key={d.id} value={d.id}>{d.manufacturer} {d.model}</option>)}</select></Field>
+              <Field label="الموديل" hint={device.adapter.note}><select className="field" value={device.id} onChange={(e) => { setDeviceId(e.target.value); setTarget(NONE); setOrigin(NONE); setSame(false); setRefAt(null); }}>{devices.map((d) => <option key={d.id} value={d.id}>{d.manufacturer} {d.model}</option>)}</select></Field>
               <Identity id="target" value={target} onChange={setTarget} device={device} />
               <p className="text-muted">تجد هذه البيانات في الجهاز من: الإعدادات، ثم الإصدار أو معلومات الجهاز.</p>
             </div>
@@ -196,7 +226,8 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
           <Card title="الملف المرجعي" action={<><Button size="sm" onClick={() => input.current?.click()}>{reference ? 'ملف مرجعي آخر' : 'رفع ملف مرجعي'}</Button><input ref={input} type="file" accept=".bin,.sdx,.abs,.fdu,.udf" className="hidden" onChange={(e) => { void pickRef(e.target.files?.[0]); e.target.value = ''; }} /></>}>
             {reference ? (
               <div className="space-y-4">
-                <p><Ltr className="break-all">{reference.name}</Ltr> <span className="text-muted">({num(reference.bytes.length)} بايت{custom ? '' : '، هو الملف المفتوح في المحرر'})</span>{custom && <button type="button" className="ms-2 text-petrol-ink underline underline-offset-4" onClick={() => setCustom(null)}>إلغاء</button>}</p>
+                {!custom && refs.length > 1 && <Field label="اكتب المدمج داخل نسخة من" hint="اختر الملف المستخرج من الجهاز المستهدف."><select className="field" value={refs.indexOf(reference)} onChange={(e) => { setRefAt(Number(e.target.value)); setSame(false); setOrigin(NONE); }}>{refs.map((r, i) => <option key={i} value={i}>{r.name}</option>)}</select></Field>}
+                <p><Ltr className="break-all">{reference.name}</Ltr> <span className="text-muted">({num(reference.bytes.length)} بايت{custom || source.merged ? '' : '، هو الملف المفتوح في المحرر'})</span>{custom && <button type="button" className="ms-2 text-petrol-ink underline underline-offset-4" onClick={() => setCustom(null)}>إلغاء</button>}</p>
                 <label className="flex items-start gap-2 font-medium"><input type="checkbox" className="mt-1.5 size-4 accent-petrol-ink" checked={same} onChange={(e) => setSame(e.target.checked)} />استخرجتُ هذا الملف من الجهاز المستهدف نفسه</label>
                 {!same && <div className="border-t pt-4"><p className="mb-3 text-muted">بيانات الجهاز الذي استُخرج منه الملف:</p><Identity id="origin" value={origin} onChange={setOrigin} /></div>}
               </div>
@@ -214,8 +245,9 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
               {gate.level === 'confirm' && <Notice tone="bad" title="بيانات الجهازين غير متطابقة أو ناقصة">تحميل ملف من جهاز مختلف قد يُفقد القنوات أو يوقف الجهاز عن الإقلاع. الأسلم استخدام ملف مستخرج من جهازك نفسه.</Notice>}
               {gate.result && gate.level !== 'pass' && <label className="flex items-start gap-2"><input type="checkbox" className="mt-1.5 size-4 accent-petrol-ink" checked={ack} onChange={(e) => setAck(e.target.checked)} />قرأت التنبيهات، ومعي نسخة من الملف الأصلي.</label>}
               {gate.result && gate.level === 'confirm' && <Field label={`اكتب ${device.model} للمتابعة`}><input className="field" dir="ltr" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></Field>}
+              {file.field}
               <Button variant="primary" className="w-full" disabled={!ready} onClick={() => void save()}>تحميل ملف الجهاز{gate.result && <Ltr>({num(gate.result.bytes.length)} B)</Ltr>}</Button>
-              {saved && <Notice tone="good" title="بدأ التحميل"><Ltr className="block break-all">{saved.name}</Ltr><span className="block text-[13px] break-all">SHA-256: <Ltr>{saved.sha}</Ltr></span></Notice>}
+              {saved && <Notice tone="good" title="بدأ التحميل"><Ltr className="block break-all">{saved.name}</Ltr><span className="block text-[0.8125rem] break-all">SHA-256: <Ltr>{saved.sha}</Ltr></span></Notice>}
             </div>
           </Card>
           <Backup db={db} source={source} />

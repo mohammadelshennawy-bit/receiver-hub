@@ -3,20 +3,72 @@
   "priority": 2,
   "manufacturer": "Scope",
   "model": "S-Turbo",
-  "aliases": ["S Turbo", "STurbo", "سكوب تيربو", "سكوب S-Turbo"],
-  "matchTerms": ["s-turbo", "s turbo", "scope turbo"],
-  "relatedTerms": ["scope", "سكوب"],
-  "variants": [],
-  "channelExtensions": [".bin", ".abs", ".sdx", ".udf"],
+  "aliases": [
+    "S Turbo",
+    "STurbo",
+    "سكوب تيربو",
+    "سكوب تربو",
+    "سكوب S-Turbo"
+  ],
+  "matchTerms": [
+    "s-turbo",
+    "s turbo",
+    "scope sturbo",
+    "scope turbo",
+    "سكوب تيربو",
+    "سكوب تربو",
+    "سكوب توربو"
+  ],
+  "excludeTerms": [
+    "turbo plus",
+    "turbo+",
+    "turbo-plus",
+    "تيربو بلس",
+    "تربو بلس",
+    "توربو بلس",
+    "تيربو بلص",
+    "تربو بلص",
+    "توربو بلص"
+  ],
+  "channelTerms": ["داكي", "داكى", "daky", "dk-t", "dk-otp", "dk normal"],
+  "relatedTerms": [
+    "scope",
+    "سكوب",
+    "2507",
+    "daky",
+    "داكي",
+    "داكى"
+  ],
+  "variants": [
+    {
+      "chipset": "2507L",
+      "flashMB": 16,
+      "note": "مؤكد من صاحب الجهاز وصفحته في موسوعة مصراوي سات"
+    }
+  ],
+  "softwareFamilies": [
+    "DK (داكي)"
+  ],
+  "channelExtensions": [
+    ".bin"
+  ],
+  "hevc": true,
   "adapter": {
     "id": "scope-s-turbo",
-    "status": "needs-template",
-    "binaryProfiles": [],
-    "note": "المعالج وصيغة الملف غير مؤكدين. تُحدَّد الصيغة من الملف المرجعي، ويُرفض ما لا يطابق صيغة مسجلة."
+    "status": "experimental",
+    "binaryProfiles": [
+      "sunplus-db15"
+    ],
+    "note": "الحقن داخل db.bin المستخرج من جهازك. ملفات فانيلا (HSP) مرفوضة لهذا الموديل."
   },
   "safety": {},
   "notes": [
-    "سجّل رقم البوردة المطبوع على اللوحة وإصدار الفلاشة المرجعية في خانة Hardware ID.",
-    "لا توجد مصادر عامة تؤكد معالج هذا الموديل، فتُرك الحقل فارغًا بدل التخمين."
+    "المعالج Sunplus 2507L من نوع داكي (DK) حسب صاحب الجهاز.",
+    "ملف داكي DK Normal عُدّل على الكمبيوتر ببرنامج آخر وعمل على الجهاز حسب صاحبه. لم يُجرَّب بعد ملف مُصدَّر من هذا التطبيق.",
+    "سجّل رقم البوردة المطبوع على اللوحة في خانة رقم الهاردوير. المنشور لهذا الموديل: HSH422_AVL2507L_V1.1."
+  ],
+  "sources": [
+    "https://masrawysat.com/receiver/17",
+    "https://masrawysat.com/vb/showthread.php?t=3355072"
   ]
 }

@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
-import { useApp } from '../../store/app';
+import { followMatch, followUpdate, itemText, matchesDevice, matchesTv } from '../../core/follow';
+import { useApp, useFollowed } from '../../store/app';
+import { FollowBar, FollowWelcome } from '../components/Follow';
 import { useStudio } from '../../store/studio';
 import { COMPAT_LABEL, itemDate, KIND_LABEL } from '../../core/updates';
 import { formatPosition } from '../../core/schema';
@@ -41,6 +43,30 @@ function OrbitArc() {
   );
 }
 
+/** لكل جهاز متابَع: ما رُصد لموديله نفسه وآخر تاريخ له. */
+function MyDevices() {
+  const { updates, library } = useApp();
+  const f = useFollowed();
+  const rows = useMemo(() => {
+    const all = [
+      ...(updates?.items ?? []).map((i) => ({ text: itemText(i), tv: i.kind === 'tv', chipset: i.chipset, channels: i.kind === 'channels', date: itemDate(i) as string | undefined })),
+      ...(library?.items ?? []).map((i) => ({ text: `${i.title} ${i.aliases}`, tv: i.group === 'tv', chipset: undefined, channels: true, date: i.updatedAt })),
+    ];
+    const row = (name: string, mine: typeof all) => ({ name, n: mine.length, last: mine.reduce((m, x) => ((x.date ?? '') > m ? x.date! : m), '') });
+    return [
+      ...f.devices.map((d) => row(`${d.manufacturer} ${d.model}`, all.filter((e) => !e.tv && matchesDevice(d, e.text, e.channels) === 'exact'))),
+      ...f.brands.map((b) => row(b.name, all.filter((e) => !e.tv && b.re.test(e.text)))),
+      ...f.chipsets.map((c) => row(c, all.filter((e) => e.chipset === c))),
+      ...(f.chosen ? f.tvs.map((b) => row(`شاشات ${b.ar}`, all.filter((e) => e.tv && matchesTv(b, e.text)))) : [row('كل الشاشات', all.filter((e) => e.tv))]),
+    ];
+  }, [updates, library, f]);
+  return (
+    <ul className="divide-y">{rows.map((r) => (
+      <li key={r.name} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 first:pt-0 last:pb-0"><span className="font-medium"><bdi>{r.name}</bdi></span><span className="text-[0.8125rem] text-muted">{r.n ? <>{num(r.n)}، آخرها {fmtDate(r.last)}</> : 'لم يُرصد له شيء بعد'}</span></li>
+    ))}</ul>
+  );
+}
+
 function RankBars({ rows }: { rows: [string, number][] }) {
   const max = Math.max(1, ...rows.map((r) => r[1]));
   return (
@@ -56,10 +82,13 @@ function RankBars({ rows }: { rows: [string, number][] }) {
 }
 
 export function Dashboard() {
-  const { updates, status, updatesError, seenAt, library } = useApp();
+  const { updates, status, updatesError, seenAt, library, showAll } = useApp();
+  const followed = useFollowed();
   const source = useStudio((s) => s.source);
   const db = useStudio((s) => s.db);
-  const items = updates?.items ?? [];
+  const match = useMemo(() => new Map((updates?.items ?? []).map((i) => [i.id, followUpdate(followed, i)])), [updates, followed]);
+  const items = useMemo(() => (updates?.items ?? []).filter((i) => showAll || match.get(i.id)), [updates, match, showAll]);
+  const libraryCount = useMemo(() => (library?.items ?? []).filter((i) => showAll || followMatch(followed, { text: `${i.title} ${i.aliases}`, tv: i.group === 'tv', channels: true })).length, [library, followed, showAll]);
   const today = cairoDay(new Date());
   const todays = items.filter((i) => cairoDay(itemDate(i)) === today);
   const latest = [...items].sort((a, b) => itemDate(b).localeCompare(itemDate(a))).slice(0, 6);
@@ -99,18 +128,20 @@ export function Dashboard() {
 
       {updatesError && <Notice tone="warn" title="تعذّر تحميل بيانات الرصد">{updatesError}</Notice>}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <FollowWelcome />
+      {followed.chosen && <FollowBar />}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Card title={todays.length ? `نُشر اليوم: ${todays.length}` : 'أحدث ما رُصد'} pad={false}
-          action={<span className="flex gap-4"><a href="#updates" className="text-petrol-ink underline-offset-4 hover:underline">السوفت{fresh > 0 && ` (${num(fresh)} جديد)`}</a><a href="#files" className="text-petrol-ink underline-offset-4 hover:underline">ملفات القنوات{library && ` (${num(library.items.length + items.filter((i) => i.kind === 'channels' || i.kind === 'tv').length)})`}</a></span>}>
+          action={<span className="flex gap-4"><a href="#updates" className="text-petrol-ink underline-offset-4 hover:underline">السوفت{fresh > 0 && ` (${num(fresh)} جديد)`}</a><a href="#files" className="text-petrol-ink underline-offset-4 hover:underline">ملفات القنوات{library && ` (${num(libraryCount + items.filter((i) => i.kind === 'channels' || i.kind === 'tv').length)})`}</a></span>}>
           {latest.length ? (
             <ul className="divide-y">
               {latest.map((i) => (
                 <li key={i.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3">
                   <div className="min-w-0 flex-1 basis-64">
                     <a href={i.url} target="_blank" rel="noreferrer noopener" className="font-medium underline-offset-4 hover:underline"><bdi>{i.title}</bdi></a>
-                    <p className="text-[13px] text-muted">{KIND_LABEL[i.kind]}، <bdi>{i.sourceName}</bdi>، <Ltr mono={false}>{fmtDate(i.publishedAt ?? i.detectedAt)}</Ltr></p>
+                    <p className="text-[0.8125rem] text-muted">{KIND_LABEL[i.kind]}، <bdi>{i.sourceName}</bdi>، <Ltr mono={false}>{fmtDate(i.publishedAt ?? i.detectedAt)}</Ltr></p>
                   </div>
-                  <Badge tone={COMPAT_TONE[i.status]}>{COMPAT_LABEL[i.status]}</Badge>
+                  <span className="flex flex-wrap gap-1.5">{!showAll && match.get(i.id) === 'near' && <Badge tone="warn">موديل قريب</Badge>}<Badge tone={COMPAT_TONE[i.status]}>{COMPAT_LABEL[i.status]}</Badge></span>
                 </li>
               ))}
             </ul>
@@ -123,13 +154,13 @@ export function Dashboard() {
             {!!status?.sources.length && (
               <ul className="mt-3 space-y-1.5 border-t pt-3">
                 {status.sources.map((s) => (
-                  <li key={s.id} className="flex items-start justify-between gap-3"><span className="min-w-0"><bdi>{s.name}</bdi>{s.error && <span className="block text-[13px] break-words text-muted">{s.error}</span>}</span><Badge tone={s.ok ? 'good' : 'bad'}>{s.ok ? 'يعمل' : 'فشل'}</Badge></li>
+                  <li key={s.id} className="flex items-start justify-between gap-3"><span className="min-w-0"><bdi>{s.name}</bdi>{s.error && <span className="block text-[0.8125rem] break-words text-muted">{s.error}</span>}</span><Badge tone={s.ok ? 'good' : 'bad'}>{s.ok ? 'يعمل' : 'فشل'}</Badge></li>
                 ))}
               </ul>
             )}
           </Card>
-          <Card title="الأجهزة الأكثر تغيرًا">
-            {ranked.length ? <RankBars rows={ranked} /> : <p className="text-muted">تظهر بعد رصد تحديثات مرتبطة بأجهزة.</p>}
+          <Card title={showAll ? 'الأجهزة الأكثر تغيرًا' : 'أجهزتي'}>
+            {!showAll ? <MyDevices /> : ranked.length ? <RankBars rows={ranked} /> : <p className="text-muted">تظهر بعد رصد تحديثات مرتبطة بأجهزة.</p>}
           </Card>
         </div>
       </div>

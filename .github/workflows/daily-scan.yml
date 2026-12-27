@@ -37,6 +37,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WATCH_DEVICES: ${{ vars.WATCH_DEVICES }}
           WATCH_CHIPSETS: ${{ vars.WATCH_CHIPSETS }}
         run: npm run watch:updates
       - name: Commit results

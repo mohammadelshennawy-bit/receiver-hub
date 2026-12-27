@@ -34,7 +34,7 @@ export function MarkPicker({ mark, onChange, names }: { mark: Mark; onChange: (m
       {mark.text && names[0] && <p>مثال: <bdi className="font-medium">{addMark(names[0], mark, field)}</bdi></p>}
       {bad > 0 && <p className="text-warn">ملف هذا الجهاز لا يكتب «{mark.text}» مع {channelsText(bad)}، وسيُحذف الرمز منها عند التصدير. استخدم رمزًا من الصف الأول أو حرفًا عربيًا أو إنجليزيًا.</p>}
       {!bad && emoji && <p className="text-muted">يُحفظ الإيموجي في الملف، وظهوره يتوقف على خط الشاشة. جرّبه على قناة واحدة أولًا.</p>}
-      {!canEmoji && !bad && <p className="text-[13px] text-muted">ملفات الريسيفر لا تكتب الإيموجي. الرموز أعلاه تظهر على كل الأجهزة.</p>}
+      {!canEmoji && !bad && <p className="text-[0.8125rem] text-muted">ملفات الريسيفر لا تكتب الإيموجي. الرموز أعلاه تظهر على كل الأجهزة.</p>}
     </div>
   );
 }

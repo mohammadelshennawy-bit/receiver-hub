@@ -1,4 +1,4 @@
-import { indexDb, newId, type Channel, type ChannelDb, type Satellite, type Transponder } from '../schema';
+import { hasPid, indexDb, newId, type Channel, type ChannelDb, type Satellite, type Transponder } from '../schema';
 import { bareName, classify, isForeign } from './classify';
 import { placeByCategory } from './place';
 
@@ -15,10 +15,21 @@ export interface Diff {
   /** كل قناة مشتركة بين الملفين، ثابتة أو منتقلة */
   pairs: { mine: Channel; latest: Channel }[];
   same: number;
+  /** الترددات الموجودة في الملفين */
+  tpPairs: { mine: Transponder; latest: Transponder }[];
+  /** قنواتي على أقمار لا يذكرها الملف الآخر أو خارج نطاق المقارنة */
+  elsewhere: Channel[];
 }
 
 const FREQ_TOL = 2;
 const sameTp = (a: Transponder, b: Transponder) => a.pol === b.pol && Math.abs(a.freq - b.freq) <= FREQ_TOL;
+/** الملفات تكرر التردد أحيانًا بفارق 1MHz: الأقرب أولًا */
+const closest = (list: Transponder[], t: Transponder) => list.filter((x) => sameTp(x, t)).sort((a, b) => Math.abs(a.freq - t.freq) - Math.abs(b.freq - t.freq) || Math.abs(a.sr - t.sr) - Math.abs(b.sr - t.sr))[0] as Transponder | undefined;
+/** هوية القناة في البث: رقم الخدمة مع الشبكة، أو مع مسارات الصوت والصورة */
+const SERVICE_KEYS: ((c: Channel) => string)[] = [
+  (c) => (c.sid && c.tsid && c.onid ? `${c.sid}|${c.tsid}|${c.onid}` : ''),
+  (c) => (c.sid && hasPid(c.vpid || c.apid) && hasPid(c.apid) ? `${c.sid}|${c.vpid}|${c.apid}` : ''),
+];
 
 function matchSatellites(mine: ChannelDb, latest: ChannelDb): Map<string, string> {
   const m = new Map<string, string>();
@@ -35,7 +46,7 @@ function diffByName(mine: ChannelDb, latest: ChannelDb): Diff {
   const a = new Map(mine.channels.map((c) => [key(c), c]));
   const b = new Set(latest.channels.map(key));
   const newChannels = latest.channels.filter((c) => !a.has(key(c)));
-  return { newTransponders: [], newChannels, moved: [], missing: mine.channels.filter((c) => !b.has(key(c))), goneTransponders: [], pairs: latest.channels.flatMap((c) => { const m = a.get(key(c)); return m ? [{ mine: m, latest: c }] : []; }), same: latest.channels.length - newChannels.length };
+  return { newTransponders: [], newChannels, moved: [], missing: mine.channels.filter((c) => !b.has(key(c))), goneTransponders: [], pairs: latest.channels.flatMap((c) => { const m = a.get(key(c)); return m ? [{ mine: m, latest: c }] : []; }), same: latest.channels.length - newChannels.length, tpPairs: [], elsewhere: [] };
 }
 export const comparableByFreq = (db: ChannelDb) => db.channels.some((c) => c.tpId);
 
@@ -52,7 +63,7 @@ export function diffDbs(mine: ChannelDb, latest: ChannelDb, only?: Set<string> |
   const newTransponders: Transponder[] = [];
   for (const t of latest.transponders) {
     if (!inScope(t.satId)) continue;
-    const hit = (mineTps.get(satOf.get(t.satId) ?? '') ?? []).find((x) => sameTp(x, t));
+    const hit = closest(mineTps.get(satOf.get(t.satId) ?? '') ?? [], t);
     if (hit) twin.set(t.id, hit); else newTransponders.push(t);
   }
 
@@ -77,29 +88,53 @@ export function diffDbs(mine: ChannelDb, latest: ChannelDb, only?: Set<string> |
     const t = c.tpId ? li.tp.get(c.tpId) : undefined;
     if (!t || !inScope(t.satId)) continue;
     const tw = twin.get(t.id);
-    const hits = !tw ? [] : byTpSid.get(`${tw.id}|${c.kind}|${c.sid}`)
-      ?? (byName.get(nameKey(tw.satId, c)) ?? []).filter((x) => x.tpId === tw.id && (!x.sid || !c.sid));
+    // التردد مكرر أحيانًا في الملف نفسه بفارق 1MHz، وقناتي قد تكون على أي نسخة منه
+    const near = !tw ? [] : [tw, ...(mineTps.get(tw.satId) ?? []).filter((x) => x !== tw && sameTp(x, t))];
+    const hits = near.map((n) => byTpSid.get(`${n.id}|${c.kind}|${c.sid}`)).find(Boolean)
+      ?? (tw ? byName.get(nameKey(tw.satId, c)) ?? [] : []).filter((x) => near.some((n) => n.id === x.tpId) && (!x.sid || !c.sid));
     if (hits.length) { hits.forEach((h) => matched.add(h.id)); pairs.push({ mine: hits[0], latest: c }); same++; } else left.push({ c, t });
   }
 
   // المرحلة 2: نفس القمر والاسم على تردد مختلف
-  const newChannels: Channel[] = [];
+  const unnamed: typeof left = [];
   const moved: Diff['moved'] = [];
   for (const { c, t } of left) {
     const sat = satOf.get(t.satId);
     const hit = sat && bareName(c.name) ? (byName.get(nameKey(sat, c)) ?? []).find((x) => !matched.has(x.id)) : undefined;
     const from = hit?.tpId ? mi.tp.get(hit.tpId) : undefined;
-    if (hit && from) { matched.add(hit.id); moved.push({ mine: hit, latest: c, from, to: t }); pairs.push({ mine: hit, latest: c }); } else newChannels.push(c);
+    if (hit && from) { matched.add(hit.id); moved.push({ mine: hit, latest: c, from, to: t }); pairs.push({ mine: hit, latest: c }); } else unnamed.push({ c, t });
   }
+
+  // المرحلة 3: الاسم بلغة أخرى والتردد تغيّر. بيانات القناة تحسم بشرط ألا تتكرر في أي من الملفين
+  const mineLeft = mine.channels.flatMap((c) => { const t = c.tpId ? mi.tp.get(c.tpId) : undefined; return t && !matched.has(c.id) ? [{ c, t, sat: t.satId }] : []; });
+  const theirs = unnamed.flatMap((x) => { const sat = satOf.get(x.t.satId); return sat ? [{ ...x, sat }] : []; });
+  const found = new Set<string>();
+  for (const key of SERVICE_KEYS) {
+    const once = <T extends { c: Channel; sat: string }>(list: T[]) => {
+      const m = new Map<string, T | null>();
+      for (const x of list) { const k = key(x.c); if (k) { const id = `${x.sat}|${x.c.kind}|${k}`; m.set(id, m.has(id) ? null : x); } }
+      return m;
+    };
+    const a = once(mineLeft);
+    for (const [k, l] of once(theirs)) {
+      const m = a.get(k);
+      if (!l || !m || matched.has(m.c.id) || found.has(l.c.id)) continue;
+      matched.add(m.c.id); found.add(l.c.id);
+      moved.push({ mine: m.c, latest: l.c, from: m.t, to: l.t }); pairs.push({ mine: m.c, latest: l.c });
+    }
+  }
+  const newChannels = unnamed.filter((x) => !found.has(x.c.id)).map((x) => x.c);
 
   const covered = new Set([...satOf].filter(([l]) => inScope(l)).map(([, m]) => m));
   const missing = mine.channels.filter((c) => {
     const t = c.tpId ? mi.tp.get(c.tpId) : undefined;
     return t && covered.has(t.satId) && !matched.has(c.id);
   });
+  const elsewhere = mine.channels.filter((c) => { const t = c.tpId ? mi.tp.get(c.tpId) : undefined; return t && !covered.has(t.satId); });
+  const tpPairs = latest.transponders.flatMap((t) => { const m = twin.get(t.id); return m ? [{ mine: m, latest: t }] : []; });
   const twins = new Set([...twin.values()].map((t) => t.id));
-  const goneTransponders = mine.transponders.filter((t) => covered.has(t.satId) && !twins.has(t.id));
-  return { newTransponders, newChannels, moved, missing, goneTransponders, pairs, same };
+  const goneTransponders = mine.transponders.filter((t) => covered.has(t.satId) && !twins.has(t.id) && !latest.transponders.some((x) => satOf.get(x.satId) === t.satId && sameTp(x, t)));
+  return { newTransponders, newChannels, moved, missing, goneTransponders, pairs, same, tpPairs, elsewhere };
 }
 
 export interface MergeSelection {
@@ -141,7 +176,7 @@ export function applyMerge(mine: ChannelDb, latest: ChannelDb, diff: Diff, sel: 
     let m = tpMap.get(t.id);
     if (!m) {
       const satId = ensureSat(t.satId);
-      m = transponders.find((x) => x.satId === satId && sameTp(x, t))?.id;
+      m = closest(transponders.filter((x) => x.satId === satId), t)?.id;
       if (!m) { m = newId('t'); transponders.push({ ...t, id: m, satId }); }
       tpMap.set(t.id, m);
     }

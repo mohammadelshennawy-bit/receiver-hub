@@ -14,9 +14,20 @@ export interface SourceFile {
   synthetic: boolean;
   binary?: { template: Uint8Array; profile: BinaryProfile };
   tv?: ImportResult['tv'];
+  /** موجود للملف المدمج: الأصلي كما كان قبل الدمج، ليُعاد الدمج بطريقة أخرى */
+  merged?: { original: OpenedFile; latest: string };
+}
+export interface OpenedFile { source: SourceFile; db: ChannelDb }
+interface Step { db: ChannelDb; source: SourceFile; baseline: ChannelDb; label: string }
+
+export const toSource = (name: string, r: ImportResult, synthetic = false): SourceFile => ({ name, format: r.format, label: r.formatLabel, encoding: r.encoding, synthetic, binary: r.binary && { template: r.binary.template, profile: r.binary.profile }, tv: r.tv });
+/** سبب منع مقارنة الملفين، أو null */
+export function pairProblem(a: SourceFile, b: SourceFile): string | null {
+  if (!a.tv !== !b.tv) return 'أحد الملفين لشاشة والآخر لريسيفر. اختر ملفين من النوع نفسه.';
+  return a.tv && b.tv && a.tv.format !== b.tv.format ? `الأصلي ${a.tv.label}، والجديد ${b.tv.label}. اختر ملفين من الشاشة نفسها.` : null;
 }
 export type StudioTab = 'channels' | 'tps' | 'merge';
-interface Saved { source: SourceFile; baseline: ChannelDb; db: ChannelDb; savedAt: string }
+interface Saved { source: SourceFile; baseline: ChannelDb; db: ChannelDb; latest?: OpenedFile | null; savedAt: string }
 
 interface StudioState {
   ready: boolean;
@@ -24,22 +35,27 @@ interface StudioState {
   /** القائمة كما استُوردت، لمعاينة الفروق قبل التصدير */
   baseline: ChannelDb | null;
   db: ChannelDb | null;
-  past: { db: ChannelDb; label: string }[];
-  future: { db: ChannelDb; label: string }[];
+  past: Step[];
+  future: Step[];
   selected: Set<string>;
   tab: StudioTab;
   /** اعرض القنوات المحددة وحدها عند فتح تبويب القنوات */
   onlySelected: boolean;
-  /** ملف أحدث اختير من صفحة الملفات وينتظر المقارنة */
-  compare: { name: string; bytes: Uint8Array } | null;
+  /** الملف «الجديد» المفتوح بجانب «الأصلي» */
+  latest: OpenedFile | null;
+  /** الجهاز المستهدف بالتصدير */
+  target: string | null;
+  setTarget(id: string): void;
   /** القمر المعروض: يُحفظ بين الجلسات */
   satScope: SatScope;
   setSatScope(s: SatScope): void;
   setTab(tab: StudioTab, onlySelected?: boolean): void;
-  setCompare(c: { name: string; bytes: Uint8Array } | null): void;
+  setLatest(f: OpenedFile | null): void;
+  openPair(original: OpenedFile, latest: OpenedFile): void;
   open(name: string, r: ImportResult, synthetic?: boolean): void;
   close(): void;
-  commit(label: string, next: ChannelDb): void;
+  /** as: الناتج ملف آخر (مدمج) له مصدره وأصله، ويعيده التراجع */
+  commit(label: string, next: ChannelDb, as?: { source: SourceFile; baseline: ChannelDb }): void;
   patchChannels(label: string, ids: Set<string>, patch: Partial<Channel> | ((c: Channel) => Partial<Channel>)): void;
   undo(): void;
   redo(): void;
@@ -57,35 +73,35 @@ export const useStudio = create<StudioState>((set, get) => {
   const persist = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const { source, baseline, db } = get();
-      if (source && baseline && db) void idbSet(KEY, { source, baseline, db, savedAt: new Date().toISOString() } satisfies Saved).catch(() => undefined);
+      const { source, baseline, db, latest } = get();
+      if (source && baseline && db) void idbSet(KEY, { source, baseline, db, latest, savedAt: new Date().toISOString() } satisfies Saved).catch(() => undefined);
     }, 400);
   };
   const prune = (db: ChannelDb) => {
     const alive = new Set(db.channels.map((c) => c.id));
     return new Set([...get().selected].filter((id) => alive.has(id)));
   };
+  const now = (label: string): Step => { const { db, source, baseline } = get(); return { db: db!, source: source!, baseline: baseline!, label }; };
+  const show = (original: OpenedFile, latest: OpenedFile | null, tab: StudioTab) => {
+    set({ source: original.source, baseline: original.db, db: original.db, latest, past: [], future: [], selected: new Set(), tab, onlySelected: false });
+    persist();
+  };
   return {
-    ready: false, source: null, baseline: null, db: null, past: [], future: [], selected: new Set(), tab: 'channels', onlySelected: false, compare: null, satScope: savedScope(),
+    ready: false, source: null, baseline: null, db: null, past: [], future: [], selected: new Set(), tab: 'channels', onlySelected: false, latest: null, target: null, setTarget: (target) => set({ target }), satScope: savedScope(),
     setSatScope(satScope) { set({ satScope }); try { localStorage.setItem(SCOPE_KEY, satScope); } catch { /* تصفح خاص */ } },
     setTab: (tab, onlySelected = false) => set({ tab, onlySelected }),
-    setCompare: (compare) => set(compare ? { compare, tab: 'merge' } : { compare }),
-    open(name, r, synthetic = false) {
-      set({
-        source: { name, format: r.format, label: r.formatLabel, encoding: r.encoding, synthetic, binary: r.binary && { template: r.binary.template, profile: r.binary.profile }, tv: r.tv },
-        baseline: r.db, db: r.db, past: [], future: [], selected: new Set(), tab: 'channels', onlySelected: false,
-      });
-      persist();
-    },
+    setLatest(latest) { set(latest ? { latest, tab: 'merge' } : { latest }); persist(); },
+    openPair: (original, latest) => show(original, latest, 'merge'),
+    open: (name, r, synthetic = false) => show({ source: toSource(name, r, synthetic), db: r.db }, null, 'channels'),
     close() {
       clearTimeout(timer);
-      set({ source: null, baseline: null, db: null, past: [], future: [], selected: new Set() });
+      set({ source: null, baseline: null, db: null, latest: null, past: [], future: [], selected: new Set() });
       void idbDel(KEY).catch(() => undefined);
     },
-    commit(label, next) {
+    commit(label, next, as) {
       const { db, past } = get();
       if (!db || next === db) return;
-      set({ db: next, past: [...past.slice(-HISTORY + 1), { db, label }], future: [], selected: prune(next) });
+      set({ db: next, ...as, past: [...past.slice(-HISTORY + 1), now(label)], future: [], selected: prune(next) });
       persist();
     },
     patchChannels(label, ids, patch) {
@@ -105,14 +121,14 @@ export const useStudio = create<StudioState>((set, get) => {
       const { past, future, db } = get();
       const last = past.at(-1);
       if (!last || !db) return;
-      set({ db: last.db, past: past.slice(0, -1), future: [{ db, label: last.label }, ...future], selected: prune(last.db) });
+      set({ db: last.db, source: last.source, baseline: last.baseline, past: past.slice(0, -1), future: [now(last.label), ...future], selected: prune(last.db) });
       persist();
     },
     redo() {
       const { past, future, db } = get();
       const next = future[0];
       if (!next || !db) return;
-      set({ db: next.db, past: [...past, { db, label: next.label }], future: future.slice(1), selected: prune(next.db) });
+      set({ db: next.db, source: next.source, baseline: next.baseline, past: [...past, now(next.label)], future: future.slice(1), selected: prune(next.db) });
       persist();
     },
     select(ids) { set({ selected: ids }); },
@@ -120,7 +136,7 @@ export const useStudio = create<StudioState>((set, get) => {
       try {
         const s = await idbGet<Saved>(KEY);
         // ملف فُتح أثناء التحميل له الأولوية على الجلسة المحفوظة
-        if (s?.db?.channels && !get().db) set({ source: s.source, baseline: s.baseline, db: s.db });
+        if (s?.db?.channels && !get().db) set({ source: s.source, baseline: s.baseline, db: s.db, latest: s.latest ?? null });
       } catch { /* IndexedDB غير متاح (تصفح خاص): نبدأ بلا جلسة محفوظة */ }
       set({ ready: true });
     },

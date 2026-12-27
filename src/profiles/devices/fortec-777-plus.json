@@ -1,11 +1,11 @@
 {
   "id": "fortec-777-plus",
-  "priority": 3,
+  "priority": 4,
   "manufacturer": "Fortec",
   "model": "777 PLUS",
   "aliases": ["Fortec Star 777 Plus", "777PLUS", "777 PLUS Mini HD", "فورتك 777 بلس", "فورتيك 777 بلس", "HSP06TV1S4"],
   "matchTerms": ["fortec 777 plus", "فورتك 777", "فورتيك 777", "hsp06tv"],
-  "relatedTerms": ["fortec", "فورتك", "فورتيك"],
+  "relatedTerms": ["fortec", "فورتك", "فورتيك", "hsp v1", "hsp v2"],
   "variants": [
     { "chipset": "1506TV", "flashMB": 4, "note": "مستنتج من رمز الهاردوير HSP06TV1S4 (06TV = 1506TV، S4 = 4MB)، وغير مؤكد من الشركة" }
   ],
@@ -19,7 +19,7 @@
   "adapter": {
     "id": "sunplus-1506",
     "status": "needs-template",
-    "binaryProfiles": ["sunplus-db15"],
+    "binaryProfiles": ["sunplus-hsp", "sunplus-db15"],
     "note": "الحقن داخل db.bin المستخرج من جهازك. لم يُختبر بعد على جهاز فعلي."
   },
   "safety": { "maxChannels": 5980, "maxTransponders": 2500 },

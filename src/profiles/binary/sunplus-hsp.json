@@ -1,0 +1,259 @@
+{
+  "id": "sunplus-hsp",
+  "name": "Sunplus HSP / Vanilla (db.bin)",
+  "description": "نفس ترويسة db15، لكن سجل التردد 32 بايت بدل 36. HSP V1 سجل القناة فيه 88 بايت وHSP V2 فيه 92 بايت، والملفان غير متبادلين. لا يوجد Checksum ولا Padding.",
+  "evidence": [
+    "ملفا Foetec_sunplus HSP V1 وHSP V2 بتاريخ 7May2026: قراءة وكتابة متطابقة بايتًا ببايت"
+  ],
+  "extensions": [
+    ".bin"
+  ],
+  "endian": "little",
+  "magic": {
+    "offset": 0,
+    "hex": "64623135"
+  },
+  "headerSize": 24,
+  "versionField": {
+    "offset": 4,
+    "type": "u32"
+  },
+  "counts": {
+    "transponders": {
+      "offset": 8,
+      "type": "u32"
+    },
+    "tv": {
+      "offset": 12,
+      "type": "u32"
+    },
+    "radio": {
+      "offset": 16,
+      "type": "u32"
+    },
+    "satellites": {
+      "offset": 20,
+      "type": "u32"
+    }
+  },
+  "tableOrder": [
+    "satellites",
+    "transponders",
+    "tv",
+    "radio"
+  ],
+  "footerSize": 0,
+  "padding": {
+    "mode": "none"
+  },
+  "checksum": {
+    "algo": "none"
+  },
+  "satellite": {
+    "size": 36,
+    "init": [
+      [
+        0,
+        14
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        32,
+        17
+      ]
+    ],
+    "fields": {
+      "name": {
+        "offset": 4,
+        "size": 20
+      },
+      "position": {
+        "offset": 24,
+        "type": "u32",
+        "scale": 10
+      },
+      "west": {
+        "offset": 0,
+        "type": "u8",
+        "mask": 16
+      },
+      "lnbLow": {
+        "offset": 28,
+        "type": "u16"
+      },
+      "lnbHigh": {
+        "offset": 30,
+        "type": "u16"
+      }
+    }
+  },
+  "transponder": {
+    "size": 32,
+    "init": [
+      [
+        27,
+        1
+      ],
+      [
+        30,
+        255
+      ],
+      [
+        31,
+        255
+      ]
+    ],
+    "fields": {
+      "name": {
+        "offset": 0,
+        "size": 16
+      },
+      "freq": {
+        "offset": 16,
+        "type": "u16"
+      },
+      "sr": {
+        "offset": 18,
+        "type": "u16"
+      },
+      "satIndex": {
+        "offset": 20,
+        "type": "u16"
+      },
+      "pol": {
+        "offset": 24,
+        "type": "u8",
+        "map": {
+          "0": "V",
+          "1": "H"
+        }
+      }
+    }
+  },
+  "channel": {
+    "sizes": [
+      {
+        "size": 88,
+        "label": "HSP V1"
+      },
+      {
+        "size": 92,
+        "label": "HSP V2"
+      }
+    ],
+    "sharedPrefix": 88,
+    "init": [
+      [
+        0,
+        1
+      ],
+      [
+        68,
+        4
+      ],
+      [
+        72,
+        255
+      ],
+      [
+        73,
+        31
+      ]
+    ],
+    "fields": {
+      "kind": {
+        "offset": 1,
+        "type": "u8",
+        "map": {
+          "1": "tv",
+          "2": "radio"
+        }
+      },
+      "name": {
+        "offset": 2,
+        "size": 40
+      },
+      "tpIndex": {
+        "offset": 44,
+        "type": "u16"
+      },
+      "sid": {
+        "offset": 46,
+        "type": "u16"
+      },
+      "tsid": {
+        "offset": 48,
+        "type": "u16"
+      },
+      "onid": {
+        "offset": 50,
+        "type": "u16"
+      },
+      "favs": {
+        "offset": 52,
+        "type": "u8"
+      },
+      "scrambled": {
+        "offset": 53,
+        "type": "u8",
+        "mask": 16
+      },
+      "hdFlag": {
+        "offset": 54,
+        "type": "u16",
+        "mask": 1
+      },
+      "vpid": {
+        "offset": 56,
+        "type": "u16",
+        "mask": 8191
+      },
+      "codec": {
+        "offset": 60,
+        "type": "u32",
+        "map": {
+          "2": "mpeg2",
+          "27": "h264",
+          "36": "hevc"
+        }
+      },
+      "apid": {
+        "offset": 64,
+        "type": "u16",
+        "mask": 8191
+      },
+      "pcr": {
+        "offset": 80,
+        "type": "u16",
+        "mask": 8191
+      },
+      "pmt": {
+        "offset": 82,
+        "type": "u16",
+        "mask": 8191
+      }
+    }
+  },
+  "favorites": {
+    "count": 8,
+    "names": [
+      "News",
+      "Science",
+      "Sports",
+      "Movies",
+      "Kids",
+      "Music",
+      "Fashion",
+      "Financial"
+    ],
+    "exclusive": true
+  },
+  "limits": {
+    "satellites": 200,
+    "transponders": 2500,
+    "channels": 5980
+  }
+}

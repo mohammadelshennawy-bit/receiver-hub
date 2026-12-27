@@ -20,8 +20,8 @@ const VARIANT: Record<Variant, string> = {
 export function Button({ variant = 'default', className, size = 'md', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' }) {
   return (
     <button type="button" {...p} className={cx(
-      'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border font-medium whitespace-nowrap transition-colors disabled:opacity-45 disabled:hover:bg-transparent',
-      size === 'sm' ? 'min-h-8 px-2.5 text-[13px] pointer-coarse:min-h-10' : 'min-h-10 px-4', VARIANT[variant], className)} />
+      'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border font-medium whitespace-nowrap tiny:shrink tiny:whitespace-normal transition-colors disabled:opacity-45 disabled:hover:bg-transparent',
+      size === 'sm' ? 'min-h-8 px-2.5 text-[0.8125rem] pointer-coarse:min-h-10' : 'min-h-10 px-4', VARIANT[variant], className)} />
   );
 }
 export const IconButton = ({ label, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) => (
@@ -34,7 +34,7 @@ const TONE: Record<Tone, string> = {
   neutral: 'bg-sunken text-muted ring-1 ring-inset ring-line', good: 'bg-good-soft text-good', warn: 'bg-warn-soft text-warn', bad: 'bg-bad-soft text-bad', petrol: 'bg-petrol-soft text-petrol-ink',
 };
 export const Badge = ({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) => (
-  <span className={cx('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[13px] leading-5 font-medium whitespace-nowrap', TONE[tone], className)}>{children}</span>
+  <span className={cx('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[0.8125rem] leading-5 font-medium whitespace-nowrap tiny:whitespace-normal', TONE[tone], className)}>{children}</span>
 );
 
 const STATUS_TONE: Record<AdapterStatus, Tone> = { full: 'good', experimental: 'warn', 'needs-template': 'petrol' };
@@ -42,9 +42,9 @@ export const StatusBadge = ({ status }: { status: AdapterStatus }) => <Badge ton
 
 export const Field = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => (
   <label className="block cursor-auto">
-    <span className="mb-1 block text-[13px] font-medium text-muted">{label}</span>
+    <span className="mb-1 block text-[0.8125rem] font-medium text-muted">{label}</span>
     {children}
-    {hint && <span className="mt-1 block text-[13px] text-muted">{hint}</span>}
+    {hint && <span className="mt-1 block text-[0.8125rem] text-muted">{hint}</span>}
   </label>
 );
 
@@ -89,8 +89,8 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   useEffect(() => { const d = ref.current; d?.showModal(); return () => d?.close(); }, []);
   return (
     <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className={cx('m-auto max-h-[90dvh] w-[calc(100%-2rem)] rounded-lg border bg-surface p-0 text-ink backdrop:bg-black/55', wide ? 'max-w-4xl' : 'max-w-lg')}>
-      <div className="flex max-h-[90dvh] flex-col">
+      className={cx('m-auto max-h-[90dvh] overflow-hidden w-[calc(100%-2rem)] rounded-lg border bg-surface p-0 text-ink backdrop:bg-black/55', wide ? 'max-w-4xl' : 'max-w-lg')}>
+      <div className="flex max-h-[calc(90dvh-2px)] flex-col">
         <header className="flex items-center justify-between border-b px-4 py-2.5"><h2 className="text-lg font-semibold">{title}</h2><IconButton label="إغلاق" onClick={onClose}><X className="size-5" /></IconButton></header>
         <div className="overflow-auto p-4">{children}</div>
         {footer && <footer className="flex flex-wrap gap-2 border-t p-3">{footer}</footer>}

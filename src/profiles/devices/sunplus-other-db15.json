@@ -10,7 +10,7 @@
   "adapter": {
     "id": "template-injection",
     "status": "experimental",
-    "binaryProfiles": ["sunplus-db15"],
+    "binaryProfiles": ["sunplus-db15", "sunplus-hsp"],
     "note": "لأي جهاز ينتج ملف db.bin بترويسة db15 وليس له ملف تعريف خاص بعد."
   },
   "safety": {},

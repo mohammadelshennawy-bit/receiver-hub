@@ -7,9 +7,52 @@
 @import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
+/* بدائل يختارها المستخدم. المتصفح لا ينزّل ملف الخط إلا عند استخدامه. */
+@import '@fontsource/cairo/arabic-400.css';
+@import '@fontsource/cairo/arabic-500.css';
+@import '@fontsource/cairo/arabic-600.css';
+@import '@fontsource/cairo/latin-400.css';
+@import '@fontsource/cairo/latin-500.css';
+@import '@fontsource/cairo/latin-600.css';
+@import '@fontsource/tajawal/arabic-400.css';
+@import '@fontsource/tajawal/arabic-500.css';
+@import '@fontsource/tajawal/arabic-700.css';
+@import '@fontsource/tajawal/latin-400.css';
+@import '@fontsource/tajawal/latin-500.css';
+@import '@fontsource/tajawal/latin-700.css';
+@import '@fontsource/almarai/arabic-400.css';
+@import '@fontsource/almarai/arabic-700.css';
+@import '@fontsource/almarai/latin-400.css';
+@import '@fontsource/almarai/latin-700.css';
+@import '@fontsource/noto-kufi-arabic/arabic-400.css';
+@import '@fontsource/noto-kufi-arabic/arabic-500.css';
+@import '@fontsource/noto-kufi-arabic/arabic-600.css';
+@import '@fontsource/noto-kufi-arabic/latin-400.css';
+@import '@fontsource/noto-kufi-arabic/latin-500.css';
+@import '@fontsource/noto-kufi-arabic/latin-600.css';
+@import '@fontsource/noto-naskh-arabic/arabic-400.css';
+@import '@fontsource/noto-naskh-arabic/arabic-500.css';
+@import '@fontsource/noto-naskh-arabic/arabic-600.css';
+@import '@fontsource/noto-naskh-arabic/latin-400.css';
+@import '@fontsource/noto-naskh-arabic/latin-500.css';
+@import '@fontsource/noto-naskh-arabic/latin-600.css';
 
-:root {
-  color-scheme: light dark;
+/* نقاط التقسيم تتبع حجم الخط الذي اختاره المستخدم: rem داخل @container يُحسب من الجذر، بعكس @media. */
+@custom-variant max-xl (@container app (width < 78rem));
+@custom-variant max-lg (@container app (width < 62rem));
+@custom-variant max-md (@container app (width < 48rem));
+@custom-variant max-sm (@container app (width < 40rem));
+/* موبايل بخط كبير */
+@custom-variant tiny (@container app (width < 21rem));
+@custom-variant sm (@container app (width >= 40rem));
+@custom-variant md (@container app (width >= 48rem));
+@custom-variant lg (@container app (width >= 62rem));
+@custom-variant xl (@container app (width >= 78rem));
+
+:root { color-scheme: light dark; --c-font: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; }
+:root, [data-palette] {
+  --c-info: light-dark(#1d4f91, #93bdf5);
+  --c-info-soft: light-dark(#dce8f8, #1b2f4d);
   --c-ground: light-dark(#eef2f2, #0d1415);
   --c-surface: light-dark(#ffffff, #152021);
   --c-sunken: light-dark(#f5f8f8, #101a1b);
@@ -28,11 +71,34 @@
   --c-bad: light-dark(#a92323, #ff9b93);
   --c-bad-soft: light-dark(#fbe1df, #44191a);
 }
+[data-palette='blue'] {
+  --c-ground: light-dark(#edf1f7, #0c1119); --c-surface: light-dark(#ffffff, #141c28); --c-sunken: light-dark(#f5f8fc, #101722);
+  --c-line: light-dark(#d3dce8, #2a374a); --c-ink: light-dark(#111c2b, #e8eef6); --c-muted: light-dark(#4f5d72, #9fb0c6);
+  --c-petrol: light-dark(#17396b, #142c52); --c-petrol-ink: light-dark(#1c5099, #93bdf5); --c-petrol-soft: light-dark(#dde8f7, #1c304e);
+}
+[data-palette='violet'] {
+  --c-ground: light-dark(#f2f0f7, #110e18); --c-surface: light-dark(#ffffff, #1b1726); --c-sunken: light-dark(#f8f6fb, #151220);
+  --c-line: light-dark(#dcd6e6, #373046); --c-ink: light-dark(#1d1629, #eeeaf5); --c-muted: light-dark(#625973, #b0a6c2);
+  --c-petrol: light-dark(#46306f, #2f2150); --c-petrol-ink: light-dark(#5e3fa3, #c6b0f5); --c-petrol-soft: light-dark(#ebe3f8, #30254a);
+}
+[data-palette='graphite'] {
+  --c-ground: light-dark(#eff0f2, #111214); --c-surface: light-dark(#ffffff, #1b1d20); --c-sunken: light-dark(#f7f7f8, #151719);
+  --c-line: light-dark(#d7d9dd, #34383d); --c-ink: light-dark(#191b1f, #ebecee); --c-muted: light-dark(#585d66, #a8adb5);
+  --c-petrol: light-dark(#2c3037, #202429); --c-petrol-ink: light-dark(#3b434f, #c8d0da); --c-petrol-soft: light-dark(#e4e6ea, #2d3238);
+}
+[data-palette='contrast'] {
+  --c-ground: light-dark(#ffffff, #000000); --c-surface: light-dark(#ffffff, #000000); --c-sunken: light-dark(#f0f0f0, #141414);
+  --c-line: light-dark(#5c5c5c, #a6a6a6); --c-ink: light-dark(#000000, #ffffff); --c-muted: light-dark(#2e2e2e, #e2e2e2);
+  --c-petrol: light-dark(#000000, #1a1a1a); --c-petrol-ink: light-dark(#00339c, #ffe04d); --c-petrol-soft: light-dark(#d6e2ff, #333000);
+  --c-coral: light-dark(#a32800, #ffb199); --c-coral-fill: #a32800;
+  --c-good: light-dark(#00501f, #8df0b0); --c-warn: light-dark(#5c3b00, #ffd37a); --c-bad: light-dark(#8a0000, #ffb8b2); --c-info: light-dark(#0a3a80, #b5d3ff);
+}
+:root[data-bold='true'] body { font-weight: 500; }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
 
 @theme inline {
-  --font-sans: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --font-sans: var(--c-font);
   --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
   --color-ground: var(--c-ground); --color-surface: var(--c-surface); --color-sunken: var(--c-sunken);
   --color-line: var(--c-line); --color-ink: var(--c-ink); --color-muted: var(--c-muted);
@@ -40,11 +106,12 @@
   --color-coral: var(--c-coral); --color-coral-fill: var(--c-coral-fill);
   --color-good: var(--c-good); --color-good-soft: var(--c-good-soft);
   --color-warn: var(--c-warn); --color-warn-soft: var(--c-warn-soft);
+  --color-info: var(--c-info); --color-info-soft: var(--c-info-soft);
   --color-bad: var(--c-bad); --color-bad-soft: var(--c-bad-soft);
 }
 
 @layer base {
-  body { background: var(--c-ground); color: var(--c-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.6; }
+  body { container: app / inline-size; background: var(--c-ground); color: var(--c-ink); font-family: var(--c-font); font-size: 0.9375rem; line-height: 1.6; }
   * { border-color: var(--c-line); }
   button, select, summary, label:has(input) { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
@@ -54,8 +121,9 @@
 }
 @layer components {
   .field { @apply w-full min-w-0 rounded-md border border-line bg-surface px-2.5 py-1.5 text-ink placeholder:text-muted; }
-  .th { @apply px-3 py-2 text-start text-[13px] font-medium text-muted whitespace-nowrap; }
+  .th { @apply px-3 py-2 text-start text-[0.8125rem] font-medium text-muted whitespace-nowrap; }
   .td { @apply px-3 py-2.5 align-top; }
 }
-@media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+@container app (width < 21rem) { main { overflow-wrap: anywhere; } }
+@media (pointer: coarse) { input, select, textarea { font-size: max(1rem, 16px) !important; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

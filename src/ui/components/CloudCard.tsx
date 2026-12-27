@@ -33,7 +33,7 @@ export function CloudCard() {
       {!email ? <form onSubmit={signIn} className="flex items-end gap-2"><div className="flex-1"><Field label="البريد الإلكتروني"><input type="email" required dir="ltr" className="field" value={draft} onChange={(e) => setDraft(e.target.value)} /></Field></div><Button type="submit" disabled={busy}>إرسال رابط الدخول</Button></form> : (
         <div className="space-y-3">
           <Button disabled={busy} onClick={() => void run(async () => { await saveBackup(source?.name ?? 'الإعدادات', { settings: app.exportLocal(), channels: db ? JSON.parse(toJson(db)) : null }); setList(await listBackups()); return 'حُفظت النسخة.'; })}>حفظ نسخة الآن</Button>
-          <ul className="divide-y">{list.map((b) => <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span className="min-w-0"><bdi className="block truncate">{b.name}</bdi><span className="text-[13px] text-muted">{fmtDateTime(b.created_at)}</span></span><span className="flex gap-1.5">
+          <ul className="divide-y">{list.map((b) => <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span className="min-w-0"><bdi className="block truncate">{b.name}</bdi><span className="text-[0.8125rem] text-muted">{fmtDateTime(b.created_at)}</span></span><span className="flex gap-1.5">
             <Button size="sm" disabled={busy} onClick={() => void run(async () => {
               const p = (await loadBackup(b.id)) as { settings?: unknown; channels?: unknown };
               app.importLocal(p.settings);

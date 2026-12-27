@@ -1,22 +1,22 @@
 {
   "id": "foetec-hsp-v2",
-  "priority": 4,
+  "priority": 5,
   "manufacturer": "Foetec",
   "model": "Sunplus HSP V2",
   "aliases": ["Foetec_sunplus HSP V2", "HSP V2", "HSP.V2", "HSPV2", "فوتيك", "فورتيك"],
-  "matchTerms": ["hsp v2", "hsp_v2", "foetec"],
+  "matchTerms": ["hsp v2", "hsp.v2", "hspv2", "foetec"],
   "variants": [],
   "softwareFamilies": ["HSP V2", "Vanilla HSP V2"],
   "channelExtensions": [".bin"],
   "adapter": {
     "id": "foetec-hsp-v2",
-    "status": "needs-template",
-    "binaryProfiles": ["sunplus-db15"],
-    "note": "تُحفظ الترويسة ومعرّف النسخة وكل بايت غير معروف كما هي. إن لم تطابق النسخة صيغة db15 يُرفض الملف."
+    "status": "experimental",
+    "binaryProfiles": ["sunplus-hsp"],
+    "note": "تُحفظ الترويسة ومعرّف النسخة وكل بايت غير معروف كما هي. تُقبل ملفات HSP V2 فقط."
   },
   "safety": {},
   "notes": [
-    "مرجع الإصدار المطلوب: Foetec_sunplus HSP V2_7May2026.",
+    "مرجع الإصدار: Foetec_sunplus HSP V2_7May2026، وقُرئ وأُعيدت كتابته مطابقًا بايتًا ببايت. لم يُجرَّب بعد على الجهاز.",
     "ملفات HSP V1 وHSP V2 وHSP V3 ليست بديلة لبعضها. استخدم ملفًا مستخرجًا من جهازك نفسه."
   ]
 }
