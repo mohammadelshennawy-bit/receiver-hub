@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import { TV_BRANDS, TV_GUIDE, TV_UNSUPPORTED } from '../../data/tv';
 import { itemText, matchesDevice } from '../../core/follow';
 import { allDevices, useApp } from '../../store/app';
+import { matchQuery, parseQuery } from '../../core/names';
+import { deviceText } from '../components/Search';
 import { FollowBar } from '../components/Follow';
 import type { DeviceProfile } from '../../profiles/device';
 import { Badge, Card, Empty, Ltr, Notice, PageHead, StatusBadge, cx, SearchInput } from '../components/ui';
@@ -16,7 +18,8 @@ export function Devices() {
   const devices = useMemo(() => allDevices(custom), [custom]);
   const [q, setQ] = useState('');
   const [id, setId] = useState(devices[0].id);
-  const shown = devices.filter((d) => [d.manufacturer, d.model, ...d.aliases, ...d.variants.map((v) => v.chipset), ...d.softwareFamilies].join(' ').toLowerCase().includes(q.trim().toLowerCase()));
+  const query = parseQuery(q);
+  const shown = devices.filter((d) => matchQuery(query, deviceText(d)));
   const d = devices.find((x) => x.id === id) ?? devices[0];
   return (
     <div>

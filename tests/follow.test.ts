@@ -30,6 +30,11 @@ describe('S-Turbo وPlus وStarNet Turbo', () => {
     expect(matchesDevice(dev('scope-s-turbo'), 'صن بلص داكي كومبو 4 ميجا', true)).toBe('near');
     expect(matchesDevice(dev('foetec-hsp-v2'), t[0], true)).toBeNull();
   });
+  it('كتابات مختلفة للموديل نفسه، دون خلطه بموديل قريب', () => {
+    for (const t of ['سكوب اس تيربو', 'scope_s_turbo', 'اسكوب اس تربو']) expect([t, matchesDevice(dev('scope-s-turbo'), t)]).toEqual([t, 'exact']);
+    expect(matchesDevice(dev('fortec-777-plus'), 'فورتيك 777 بلص')).toBe('exact');
+    for (const t of ['فورتيك ستار 777', 'مونتاج hsp133 fortec 777']) expect([t, matchesDevice(dev('fortec-777-plus'), t, true)]).toEqual([t, 'near']);
+  });
   it('تصنيف الفحص', () => {
     expect(classifyTitle('سوفت سكوب تربو 2507L')).toMatchObject({ brand: 'Scope', model: 'S-Turbo', chipset: '2507L' });
     expect(classifyTitle('سوفت Scope S-Turbo Plus')).toMatchObject({ brand: 'Scope', model: 'S-Turbo Plus' });

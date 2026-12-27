@@ -2,14 +2,16 @@ import { deviceLabel } from '../../profiles/pick';
 import { useMemo, useRef, useState } from 'react';
 import { ExternalLink, FolderOpen, GitCompareArrows } from 'lucide-react';
 import { ACCEPTED } from '../../core/formats/import';
-import { normName } from '../../core/ops/classify';
+import { channelFamily, matchQuery, parseQuery, type Same } from '../../core/names';
 import { itemDate } from '../../core/updates';
 import { followMatch, matchesDevice, type Match } from '../../core/follow';
 import { allDevices, useApp, useFollowed } from '../../store/app';
 import { useFiles, type LocalFile } from '../../store/files';
+import { useFind } from '../../store/find';
 import { useStudio } from '../../store/studio';
 import { Badge, Button, Card, Empty, Field, Ltr, Modal, Notice, PageHead, SearchInput } from '../components/ui';
 import { FollowBar } from '../components/Follow';
+import { NearName, SearchNote } from '../components/Search';
 import { useOpenFile } from '../useOpenFile';
 import { fmtDate, fmtDateTime, kb, num, readFile } from '../util';
 
@@ -24,11 +26,11 @@ const PAGE = 60;
 const supported = (e: Entry) => (e.tv ? /samsung|سامسو|\blg\b|ال ?جي|sony|سوني|toshiba|توشيبا|hisense|هايسنس|tornado|تورنيدو|unionaire|يونيون|nikai|نيكاي|\btcl\b/i.test(e.text) : e.group === 'sunplus-hd' || (!e.group && /1506|1507|1512|2507|2517|hsp|sun ?plus|صن ?بل|daky|داك|فانيلا|vanilla/i.test(e.text)));
 
 export function Files() {
-  const { updates, library, updatesError, devices: custom, showAll } = useApp();
+  const { updates, library, updatesError, devices: custom, showAll, setShowAll } = useApp();
   const followed = useFollowed();
   const devices = useMemo(() => (showAll ? allDevices(custom) : followed.devices), [custom, showAll, followed]);
   const { files } = useFiles();
-  const [q, setQ] = useState('');
+  const { q, setQ } = useFind();
   const [device, setDevice] = useState('');
   const [group, setGroup] = useState('');
   const [source, setSource] = useState('');
@@ -44,19 +46,31 @@ export function Files() {
   ], [updates, library]);
   const match = useMemo(() => new Map(every.map((e): [string, Match | null] => [e.id, followMatch(followed, { ...e, channels: true })])), [every, followed]);
   const all = useMemo(() => (showAll ? every : every.filter((e) => match.get(e.id))), [every, match, showAll]);
+  // نوع كل ملف مهما كان اسمه، وأسماء الأجهزة التي تذكرها المصادر لهذا النوع
+  const same = useMemo(() => new Map(every.map((e): [string, Same | null] => [e.id, e.tv ? null : channelFamily(`${e.title} ${e.folder ?? ''}`)])), [every]);
+  const known = useMemo(() => { const m = new Map<string, string[]>(); for (const e of every) { const k = e.renewed && same.get(e.id)?.key; if (k) m.set(k, [...(m.get(k) ?? []), e.text]); } return m; }, [every, same]);
+  const query = useMemo(() => parseQuery(q), [q]);
+  /** 3 و2 الاسم أو مرادفه، 1 اسم قريب، 'family' الاسم مذكور لملف آخر من النوع نفسه */
+  const grades = useMemo(() => new Map(every.map((e) => {
+    const g = matchQuery(query, e.text);
+    return [e.id, g || (known.get(same.get(e.id)?.key ?? '')?.some((t) => matchQuery(query, t) >= 2) ? 'family' as const : 0)] as const;
+  })), [every, query, known, same]);
+  const [only, setOnly] = useState<Same | null>(null);
+  const siblings = useMemo(() => { const m = new Map<string, number>(); for (const e of all) { const k = same.get(e.id)?.key; if (k) m.set(k, (m.get(k) ?? 0) + 1); } return m; }, [all, same]);
+  const outside = useMemo(() => (showAll || query.empty ? 0 : every.filter((e) => grades.get(e.id) && !match.get(e.id)).length), [every, grades, match, query, showAll]);
   const sources = useMemo(() => [...new Map(all.map((e) => [e.sourceId, e.sourceName]))], [all]);
   const local = useMemo(() => { const m = new Map<string, LocalFile>(); for (const f of files) if (f.itemId && !m.has(f.itemId)) m.set(f.itemId, f); return m; }, [files]);
 
   const rows = useMemo(() => {
-    const words = normName(q).split(' ').filter(Boolean);
     const d = devices.find((x) => x.id === device);
+    const rank = (e: Entry) => { const g = grades.get(e.id); return g === 'family' ? 1 : g === 1 ? 2 : 0; };
     return all.filter((e) => {
-      if (words.length && !words.every((w) => normName(e.text).includes(w))) return false;
+      if (!grades.get(e.id) || (only && same.get(e.id)?.key !== only.key)) return false;
       if (d && (e.tv || !matchesDevice(d, e.text, true))) return false;
       if (group === 'tv' ? !e.tv : group === 'open' ? !supported(e) : group === 'mine' ? !local.has(e.id) : group && e.group !== group) return false;
       return !source || e.sourceId === source;
-    }).sort((a, b) => (d ? Number(matchesDevice(d, a.text, true) === 'near') - Number(matchesDevice(d, b.text, true) === 'near') : 0) || (sort === 'name' ? a.title.localeCompare(b.title, 'ar') : (b.date ?? '').slice(0, 10).localeCompare((a.date ?? '').slice(0, 10)) || Number(a.renewed) - Number(b.renewed) || Number(supported(b)) - Number(supported(a))));
-  }, [all, q, device, group, source, sort, devices, local]);
+    }).sort((a, b) => (d ? Number(matchesDevice(d, a.text, true) === 'near') - Number(matchesDevice(d, b.text, true) === 'near') : 0) || rank(a) - rank(b) || (sort === 'name' ? a.title.localeCompare(b.title, 'ar') : (b.date ?? '').slice(0, 10).localeCompare((a.date ?? '').slice(0, 10)) || Number(a.renewed) - Number(b.renewed) || Number(supported(b)) - Number(supported(a))));
+  }, [all, grades, only, same, device, group, source, sort, devices, local]);
   const picked = devices.find((x) => x.id === device);
   const near = (e: Entry) => (picked ? matchesDevice(picked, e.text, true) === 'near' : !showAll && match.get(e.id) === 'near');
   const change = <T,>(f: (v: T) => void) => (v: T) => { f(v); setLimit(PAGE); };
@@ -74,6 +88,8 @@ export function Files() {
           <Field label="المصدر"><select className="field" value={source} onChange={(e) => change(setSource)(e.target.value)}><option value="">كل المصادر</option>{sources.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
           <Field label="الترتيب"><select className="field" value={sort} onChange={(e) => setSort(e.target.value as 'date' | 'name')}><option value="date">الأحدث أولًا</option><option value="name">بالاسم</option></select></Field>
         </div>
+        <SearchNote query={query} outside={outside} onAll={() => setShowAll(true)} />
+        {only && <p className="mt-3 flex flex-wrap items-center gap-2">كل ملفات <b><bdi>{only.label}</bdi></b> مهما اختلفت أسماؤها. <Button size="sm" onClick={() => setOnly(null)}>عرض الكل</Button></p>}
       </Card>
       <Card title={`الملفات (${num(rows.length)})`} pad={false}>
         {rows.length ? (
@@ -82,7 +98,8 @@ export function Files() {
               <li key={e.id} className="grid items-center gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_15rem_auto]">
                 <div className="min-w-0">
                   <p className="font-semibold break-words"><bdi>{e.title}</bdi></p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">{e.tv ? <Badge tone="petrol">شاشة</Badge> : e.group && <Badge>{GROUP[e.group] ?? e.group}</Badge>}{supported(e) ? <Badge tone="good">متوقع فتحه في المحرر</Badge> : <Badge>للتحميل على الجهاز فقط</Badge>}{near(e) && <Badge tone="warn">موديل أو معالج قريب، طابقه قبل التحميل</Badge>}{local.has(e.id) && <Badge tone="petrol">عندك نسخة</Badge>}{e.folder && <span className="text-[0.8125rem] text-muted"><bdi>{e.folder}</bdi></span>}</div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">{e.tv ? <Badge tone="petrol">شاشة</Badge> : e.group && <Badge>{GROUP[e.group] ?? e.group}</Badge>}{supported(e) ? <Badge tone="good">متوقع فتحه في المحرر</Badge> : <Badge>للتحميل على الجهاز فقط</Badge>}{near(e) && <Badge tone="warn">موديل أو معالج قريب، طابقه قبل التحميل</Badge>}{local.has(e.id) && <Badge tone="petrol">عندك نسخة</Badge>}{grades.get(e.id) === 1 && <NearName />}{grades.get(e.id) === 'family' && <NearName family />}{e.folder && <span className="text-[0.8125rem] text-muted"><bdi>{e.folder}</bdi></span>}</div>
+                  {(() => { const s = same.get(e.id), n = s && !only ? siblings.get(s.key)! - 1 : 0; return s && n > 0 && <button type="button" className="min-h-8 text-start text-[0.8125rem] text-petrol-ink underline underline-offset-4" onClick={() => { setOnly(s); change(setQ)(''); scrollTo(0, 0); }}>النوع نفسه <bdi>{s.label}</bdi> بأسماء أخرى ({num(n)})</button>; })()}
                 </div>
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-[0.8125rem]">
                   <dt className="text-muted">{e.dateKind}</dt><dd className="font-medium">{fmtDate(e.date)}</dd>

@@ -13,5 +13,7 @@ export const RECEIVER_BRANDS: ReceiverBrand[] = [
   { name: 'Redline', ar: 'ريد لاين', re: /red ?line|ريد ?لاين/i },
   { name: 'Hitech', ar: 'هاي تك', re: /hi-?tech|هاي ?تك/i },
   { name: 'Astra', ar: 'استرا', re: /\bastra\b(?! ?19)|استرا/i },
+  { name: 'Goldstar', ar: 'جولدستار', re: /gold ?star|جولد ?ستار/i },
+  { name: 'StarSat', ar: 'ستارسات', re: /star ?sat|ستار ?سات/i },
   { name: 'Salik', ar: 'سالك', re: /\bsalik\b|سالك/i },
 ];

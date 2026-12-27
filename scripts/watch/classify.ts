@@ -1,4 +1,5 @@
 import { RECEIVER_BRANDS } from '../../src/core/brands';
+import { canonical } from '../../src/core/names';
 import type { Compat, UpdateKind } from '../../src/core/updates';
 
 export interface Classification { brand?: string; model?: string; chipset?: string; version?: string; flashMB?: number; kind: UpdateKind; confidence: number; notes?: string }
@@ -53,7 +54,8 @@ export function classifyTitle(raw: string, hint: { context?: string; kind?: Upda
   let chips = chipsIn(title);
   if (!chips.length) chips = chipsIn(context).slice(0, 1);
   if (!chips.length && hw) chips = [`1506${hw[1].toUpperCase()}`];
-  const named = BRANDS.find(([, re]) => re.test(title))?.[0];
+  const said = ` ${canonical(title)} `;
+  const named = (BRANDS.find(([, re]) => re.test(title)) ?? BRANDS.find(([b]) => said.includes(` ${canonical(b)} `)))?.[0];
   // موديل ماركة أخرى لا يُنسب إلى الماركة المذكورة في العنوان
   const model = MODELS.find(([b, , re]) => (!b || !named || b === named) && re.test(title));
   const brand = named ?? (model?.[0] || hint.brand || BRANDS.find(([, re]) => re.test(context))?.[0]);

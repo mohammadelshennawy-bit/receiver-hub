@@ -2,7 +2,8 @@ import { deviceLabel } from '../../profiles/pick';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ListChecks } from 'lucide-react';
 import { RECEIVER_BRANDS } from '../../core/brands';
-import { isMain, itemText, matchesDevice, matchesTv, type WatchRule } from '../../core/follow';
+import { matchQuery, parseQuery } from '../../core/names';
+import { isMain, itemText, mentionsBrand, matchesDevice, matchesTv, type WatchRule } from '../../core/follow';
 import { TV_BRANDS } from '../../data/tv';
 import { allDevices, useApp, useFollowed } from '../../store/app';
 import { num } from '../util';
@@ -40,13 +41,14 @@ export function FollowPicker({ onDone }: { onDone?: () => void }) {
     const tv = entries.filter((e) => e.tv);
     return {
       device: new Map(devices.map((d) => [d.id, rec.filter((e) => matchesDevice(d, e.text, e.channels) === 'exact').length])),
-      brand: new Map(RECEIVER_BRANDS.map((b) => [b.name, rec.filter((e) => b.re.test(e.text)).length])),
+      brand: new Map(RECEIVER_BRANDS.map((b) => [b.name, rec.filter((e) => mentionsBrand(b, e.text)).length])),
       tv: new Map(TV_BRANDS.map((b) => [b.name, tv.filter((e) => matchesTv(b, e.text)).length])),
     };
   }, [entries, devices]);
   const toggle = (k: 'devices' | 'brands' | 'tvs' | 'chipsets', v: string) => setW((s) => ({ ...s, [k]: s[k].includes(v) ? s[k].filter((x) => x !== v) : [...s[k], v] }));
   const find = q.trim().toLowerCase();
-  const hit = (...xs: string[]) => xs.join(' ').toLowerCase().includes(find);
+  const query = parseQuery(q);
+  const hit = (...xs: string[]) => matchQuery(query, xs.join(' ')) > 0;
   const main = devices.filter((d) => (isMain(d) || custom.some((c) => c.id === d.id)));
   const shown = devices.filter((d) => hit(d.manufacturer, d.model, ...d.aliases, ...d.variants.map((v) => v.chipset)));
   const brands = RECEIVER_BRANDS.filter((b) => hit(b.name, b.ar));

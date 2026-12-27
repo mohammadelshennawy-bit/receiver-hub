@@ -1,6 +1,7 @@
 import { TV_BRANDS, type TvBrand } from '../data/tv';
 import type { DeviceProfile } from '../profiles/device';
 import { RECEIVER_BRANDS, type ReceiverBrand } from './brands';
+import { canonical, channelFamily, hasName } from './names';
 import { normName } from './ops/classify';
 import type { UpdateItem } from './updates';
 
@@ -25,15 +26,24 @@ const OTHER_LAYOUT = /combo|كومبو|multi ?stream|مالتي ?ستريم|مل
 /** channels: النص عنوان ملف قنوات، فيُقبل أيضًا اسم المعالج المشترك. السوفت يلزمه اسم الموديل. */
 export function matchesDevice(d: Matchable, text: string, channels = false): Match | null {
   const t = text.toLowerCase().replace(/_/g, ' ');
-  const has = (terms: string[]) => terms.some((w) => hasTerm(t, w));
-  if (has([...d.matchTerms, `${d.manufacturer} ${d.model}`])) {
+  // بالنص كما كُتب، ثم بالأسماء الموحدة: «سكوب اس تيربو» و«scope_s-turbo» موديل واحد.
+  // كلمة واحدة لا تكفي هنا: Foetec وFortec ماركة واحدة، لكن الموديلات مختلفة
+  // ولا «فورتك 777» وحدها لموديل 777 Plus: التوسيع لا يُسقط كلمة تميّز الموديل
+  const full = (w: string) => ['plus', 'pro', 'mini'].every((x) => !hasName(d.model, x) || hasName(w, x));
+  const has = (terms: string[], own = false) => terms.some((w) => hasTerm(t, w) || (canonical(w).includes(' ') && (!own || full(w)) && hasName(text, w)));
+  if (has([...d.matchTerms, `${d.manufacturer} ${d.model}`], true)) {
     // ملف التعريف العام للمعالج لا يعني موديل ماركة أخرى بنفس المعالج
     const other = d.manufacturer === 'Sunplus' && RECEIVER_BRANDS.some((b) => b.re.test(t));
     return other || has(d.excludeTerms ?? []) ? 'near' : 'exact';
   }
-  if (channels && has(d.channelTerms ?? [])) return OTHER_LAYOUT.test(t) ? 'near' : 'exact';
+  if (channels && has(d.channelTerms ?? [])) {
+    const f = channelFamily(text); return OTHER_LAYOUT.test(t) || (f && f.key.startsWith('dk-')) ? 'near' : 'exact';
+  }
   return has(d.relatedTerms) ? 'near' : null;
 }
+
+/** ماركة الريسيفر المذكورة في النص بأي كتابة معروفة. */
+export const mentionsBrand = (b: ReceiverBrand, text: string) => b.re.test(text) || ` ${canonical(text)} `.includes(` ${canonical(b.name)} `);
 
 export const itemText = (i: Pick<UpdateItem, 'title' | 'brand' | 'model' | 'chipset' | 'folder'>) => [i.title, i.brand, i.model, i.chipset, i.folder].filter(Boolean).join(' ');
 
@@ -62,7 +72,7 @@ export function resolveFollowed(w: WatchRule, devices: DeviceProfile[], custom: 
 /** صلة ملف أو سوفت بما يتابعه المستخدم. متابعة ماركة أو معالج تعني كل موديلاتها، فهي exact. */
 export function followMatch(f: Followed, e: { text: string; tv: boolean; chipset?: string; channels?: boolean }): Match | null {
   if (e.tv) return f.chosen ? (f.tvs.some((b) => matchesTv(b, e.text)) ? 'exact' : null) : 'exact';
-  if (f.brands.some((b) => b.re.test(e.text)) || (e.chipset && f.chipsets.includes(e.chipset))) return 'exact';
+  if (f.brands.some((b) => mentionsBrand(b, e.text)) || (e.chipset && f.chipsets.includes(e.chipset))) return 'exact';
   let best: Match | null = null;
   for (const d of f.devices) { const m = matchesDevice(d, e.text, e.channels); if (m === 'exact') return m; best ??= m; }
   return best;

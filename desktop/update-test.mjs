@@ -28,8 +28,8 @@ assert.notEqual(before, want);
 await page.getByText('نسخة جديدة من التطبيق جاهزة').waitFor({ timeout: 120_000 });
 await page.screenshot({ path: 'smoke-update.png' });
 const closed = new Promise((r) => app.once('close', r));
-const later = page.getByRole('button', { name: 'لاحقًا' }).first();
-if (await page.locator('dialog[open]').count()) await later.click(); // طلب مجلد العمل أول مرة
+const ask = page.locator('dialog[open]').getByRole('button', { name: 'لاحقًا' }); // طلب مجلد العمل أول مرة
+if (await ask.count()) await ask.click();
 await page.getByRole('button', { name: 'تحديث الآن' }).click();
 await closed;
 

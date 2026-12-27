@@ -1,8 +1,9 @@
 import { deviceLabel } from '../../profiles/pick';
 import { useMemo } from 'react';
-import { followMatch, followUpdate, itemText, matchesDevice, matchesTv } from '../../core/follow';
+import { followMatch, followUpdate, itemText, matchesDevice, matchesTv, mentionsBrand } from '../../core/follow';
 import { useApp, useFollowed } from '../../store/app';
 import { FollowBar, FollowWelcome } from '../components/Follow';
+import { SearchAll } from '../components/Search';
 import { useStudio } from '../../store/studio';
 import { COMPAT_LABEL, itemDate, KIND_LABEL } from '../../core/updates';
 import { formatPosition } from '../../core/schema';
@@ -56,7 +57,7 @@ function MyDevices() {
     const row = (name: string, mine: typeof all) => ({ name, n: mine.length, last: mine.reduce((m, x) => ((x.date ?? '') > m ? x.date! : m), '') });
     return [
       ...f.devices.map((d) => row(deviceLabel(d), all.filter((e) => !e.tv && matchesDevice(d, e.text, e.channels) === 'exact'))),
-      ...f.brands.map((b) => row(b.name, all.filter((e) => !e.tv && b.re.test(e.text)))),
+      ...f.brands.map((b) => row(b.name, all.filter((e) => !e.tv && mentionsBrand(b, e.text)))),
       ...f.chipsets.map((c) => row(c, all.filter((e) => e.chipset === c))),
       ...(f.chosen ? f.tvs.map((b) => row(`شاشات ${b.ar}`, all.filter((e) => e.tv && matchesTv(b, e.text)))) : [row('كل الشاشات', all.filter((e) => e.tv))]),
     ];
@@ -129,6 +130,7 @@ export function Dashboard() {
 
       {updatesError && <Notice tone="warn" title="تعذّر تحميل بيانات الرصد">{updatesError}</Notice>}
 
+      <SearchAll />
       <FollowWelcome />
       {followed.chosen && <FollowBar />}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
