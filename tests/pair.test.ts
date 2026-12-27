@@ -4,7 +4,9 @@ import { handmadeDb15 } from './helpers';
 import { importFile } from '../src/core/formats/import';
 import { parseJson, toJson } from '../src/core/formats/generic';
 import { runSafetyGate } from '../src/core/export/safety';
-import { cleanFileName, describeFile } from '../src/core/ops/filename';
+import { fileNamesOf } from '../src/profiles/pick';
+import { fileStamp } from '../src/ui/util';
+import { cleanFileName, describeFile, restamp } from '../src/core/ops/filename';
 import { comparePair, mergePair, presetFor, toggleRows, type MergeMode, type RowState } from '../src/core/ops/pair';
 import { emptyDb, newChannel, type ChannelDb } from '../src/core/schema';
 import { demoFile, demoNewerFile } from '../src/data/demo';
@@ -128,10 +130,18 @@ describe('طرق الدمج', () => {
 });
 
 describe('اسم الملف', () => {
-  it('يصف المحتوى بالعربية والإنجليزية', () => {
-    const o = { merged: true, device: 'S-Turbo', day: '2026-12-27' };
-    expect(describeFile(mine, { ...o, lang: 'ar' })).toBe('مدمج S-Turbo نايل سات 5 تلفزيون 2026-12-27');
-    expect(describeFile(mine, { ...o, lang: 'en' })).toBe('MERGED_S-Turbo_NILESAT_TV5_2026-12-27');
+  it('الجهاز ثم القمر ثم التاريخ والوقت، بالإنجليزية', () => {
+    const stamp = '2026-12-27_15.06.33';
+    expect(describeFile(mine, { device: 'Foetec_sunplus HSP V2', stamp })).toBe('Foetec_sunplus HSP V2_Nilesat_2026-12-27_15.06.33');
+    expect(describeFile(mine, { device: 'جهاز', stamp })).toBe('Nilesat_2026-12-27_15.06.33');
+    const other = { ...mine, satellites: [{ ...mine.satellites[0], name: 'قمر', position: 62 }] };
+    expect(describeFile(other, { device: 'X', stamp })).toBe('X_62E_2026-12-27_15.06.33');
+    for (const d of BUILTIN_DEVICES) for (const n of fileNamesOf(d)) expect(n).toMatch(/^[\x20-\x7e]+$/);
+    expect(fileStamp(new Date('2026-12-27T13:06:33Z'))).toBe(stamp);
+  });
+  it('الحفظ مرة أخرى يبدّل الوقت ولا يكرره', () => {
+    expect(restamp('A_Nilesat_2026-12-27_15.06.33_work (2)', '2026-12-28_01.02.03')).toBe('A_Nilesat_2026-12-28_01.02.03');
+    expect(restamp('نايل 3 سبتمبر 2026', '2026-12-28_01.02.03')).toBe('نايل 3 سبتمبر 2026_2026-12-28_01.02.03');
   });
   it('بلا حروف يرفضها نظام الفلاشة', () => expect(cleanFileName(' a/b:c*?"<>|. ')).toBe('abc'));
 });

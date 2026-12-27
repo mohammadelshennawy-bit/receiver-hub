@@ -1,3 +1,4 @@
+import { restamp } from '../../core/ops/filename';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { FileUp, Redo2, Save, Undo2, X } from 'lucide-react';
 import { ACCEPTED } from '../../core/formats/import';
@@ -16,7 +17,7 @@ import { SatSelect } from '../components/SatSelect';
 import { TvSettings } from '../components/TvSettings';
 import { TranspondersTab } from '../components/TranspondersTab';
 import { useOpenFile } from '../useOpenFile';
-import { cairoDay, channelsText, fmtDate, num, readFile } from '../util';
+import { channelsText, fileStamp, fmtDate, num, readFile } from '../util';
 
 const ENCODINGS: [TextEncodingName | '', string][] = [['', 'تلقائي'], ['utf-8', 'UTF-8'], ['utf-16le', 'UTF-16'], ['windows-1256', 'Windows-1256'], ['iso-8859-6', 'ISO-8859-6'], ['latin1', 'Latin-1']];
 
@@ -90,7 +91,7 @@ export function Studio() {
   const saveCopy = async () => {
     if (!db || !source) return;
     const stem = source.name.replace(/\.[^.]+$/, '');
-    setSaved({ db, file: await put(toJson(db), `${stem}${source.merged ? '' : ` ${cairoDay(new Date())}`} نسخة عمل.json`, { mime: 'application/json' }) });
+    setSaved({ db, file: await put(toJson(db), `${restamp(stem, fileStamp())}_work.json`, { mime: 'application/json' }) });
   };
 
   useEffect(() => {

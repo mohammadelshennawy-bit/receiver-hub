@@ -9,6 +9,7 @@
   "group": {
     "label": "صن بلص داكى (2507-1507-1506) (DK-TV-HV-T-F-G) SunPlus",
     "format": "Normal DK-OTP",
+    "fileNames": ["SunPlus DK (2507-1507-1506)"],
     "chipsets": ["2507", "1507", "1506"],
     "suffixes": ["DK", "TV", "HV", "T", "F", "G"],
     "recordSizes": [92],

@@ -6,7 +6,7 @@ import { isMain, itemText, matchesDevice, matchesTv, type WatchRule } from '../.
 import { TV_BRANDS } from '../../data/tv';
 import { allDevices, useApp, useFollowed } from '../../store/app';
 import { num } from '../util';
-import { Badge, Button, Card, Ltr, Modal, Notice, cx } from './ui';
+import { Badge, Button, Card, Ltr, Modal, Notice, cx, SearchInput } from './ui';
 
 /** كل المرصود بنص موحد للمطابقة: سوفت وملفات قنوات من السجل والمكتبة. */
 export function useEntries() {
@@ -59,7 +59,7 @@ export function FollowPicker({ onDone }: { onDone?: () => void }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <input className="field min-w-48 flex-1" aria-label="بحث في قائمة الأجهزة" placeholder="ابحث باسم الجهاز أو الشاشة" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchInput className="min-w-48 flex-1" aria-label="بحث في قائمة الأجهزة" placeholder="ابحث باسم الجهاز أو الشاشة" value={q} onChange={setQ} />
         <Button onClick={() => setW((s) => ({ ...s, devices: [...new Set([...s.devices, ...main.map((d) => d.id)])] }))}>تحديد الريسيفرات الأساسية</Button>
         {total > 0 && <Button variant="ghost" onClick={() => setW((s) => ({ ...s, devices: [], brands: [], tvs: [], chipsets: [] }))}>مسح التحديد</Button>}
       </div>

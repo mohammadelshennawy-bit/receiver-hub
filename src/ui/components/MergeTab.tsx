@@ -1,6 +1,6 @@
-import { acceptsBinary, deviceLabel, pickDevice } from '../../profiles/pick';
+import { acceptsBinary, deviceLabel, fileNamesOf, pickDevice } from '../../profiles/pick';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Check, Search } from 'lucide-react';
+import { ArrowLeftRight, Check } from 'lucide-react';
 import { ACCEPTED } from '../../core/formats/import';
 import { comparableByFreq } from '../../core/ops/merge';
 import { comparePair, markStates, mergePair, presetFor, toggleRows, tpTextOf, type ChannelRow, type MergeMode, type RowState, type TpRow } from '../../core/ops/pair';
@@ -18,8 +18,8 @@ import { useOpenFile } from '../useOpenFile';
 import { BAR, CHANNEL_STATE, DOT, ROW_TINT } from './diffStyle';
 import { FolderFiles } from './Folder';
 import { MarkPicker, nameField, useMark } from './MarkPicker';
-import { Button, Card, Field, Ltr, Notice, cx } from './ui';
-import { cairoDay, channelsText, fmtDate, num, readFile } from '../util';
+import { Button, Card, Field, Ltr, Notice, cx, SearchInput } from './ui';
+import { channelsText, fileStamp, fmtDate, num, readFile } from '../util';
 
 type View = 'channels' | 'tps';
 type Filter = RowState | 'diff' | 'all';
@@ -158,9 +158,8 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
       select(new Set());
       return;
     }
-    const day = cairoDay(new Date());
     commit(`دمج ${latest.source.name}`, result!.db, {
-      source: { ...baseFile.source, name: `${describeFile(result!.db, { merged: true, day, lang: 'ar' })}.bin`, synthetic: original.source.synthetic || latest.source.synthetic, merged: { original, latest: latest.source.name } },
+      source: { ...baseFile.source, name: `${describeFile(result!.db, { device: fileNamesOf(device)[0], stamp: fileStamp() })}.bin`, synthetic: original.source.synthetic || latest.source.synthetic, merged: { original, latest: latest.source.name } },
       baseline: baseFile.db,
     });
     // الألوان تميّز الجديدة؛ تحديدها تلقائيًا يعرّضها للحذف بضغطة Delete
@@ -185,7 +184,7 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
       <Card pad={false}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3">
           <div role="tablist" aria-label="نوع المقارنة" className="flex gap-1">{([['channels', 'القنوات', pair.channels], ['tps', 'الترددات', pair.tps]] as const).map(([v, l, x]) => <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => { setView(v); show('diff'); setQ(''); }} className={cx('min-h-9 rounded-md border px-3 font-medium', view === v ? 'border-petrol-ink bg-petrol-soft text-petrol-ink' : 'bg-surface hover:bg-petrol-soft')}>{l} <span className="text-[0.8125rem] tabular-nums">({num(x.filter((r) => r.state !== 'same').length)} فرق)</span></button>)}</div>
-          <span className="relative block w-56 max-sm:w-full sm:ms-auto"><Search className="absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden /><input aria-label="بحث في المقارنة" className="field ps-8!" placeholder="اسم أو تردد" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} /></span>
+          <SearchInput className="w-56 max-sm:w-full sm:ms-auto" aria-label="بحث في المقارنة" placeholder="اسم أو تردد" value={q} onChange={(v) => { setQ(v); setLimit(PAGE); }} />
         </div>
         <div role="group" aria-label="تصفية الفروق" className="flex flex-wrap gap-1.5 px-4 pt-3">
           {([['diff', 'كل الفروق', rows.length - count('same')], ...states.map((s) => [s, LABEL[view][s], count(s)] as const), ['all', 'الكل', rows.length]] as [Filter, string, number][]).map(([f, l, n]) => (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { CircleAlert, CircleCheck, ShieldAlert, ShieldX, X } from 'lucide-react';
+import { CircleAlert, CircleCheck, Search, ShieldAlert, ShieldX, X } from 'lucide-react';
 import type { AdapterStatus } from '../../profiles/device';
 import { STATUS_LABEL } from '../../profiles/device';
 
@@ -47,6 +47,19 @@ export const Field = ({ label, hint, children }: { label: string; hint?: ReactNo
     {hint && <span className="mt-1 block text-[0.8125rem] text-muted">{hint}</span>}
   </label>
 );
+
+/** خانة بحث بزر يمسح النص. Escape يمسحه أيضًا. */
+export function SearchInput({ value, onChange, className, ...p }: { value: string; onChange: (v: string) => void; className?: string; placeholder?: string; 'aria-label'?: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <span className={cx('relative block', className)}>
+      <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+      <input {...p} ref={ref} className="field ps-8! pe-10!" value={value} onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); e.stopPropagation(); onChange(''); } }} />
+      {value && <IconButton label="مسح البحث" className="absolute end-0.5 top-1/2 -translate-y-1/2" onClick={(e) => { e.preventDefault(); onChange(''); ref.current?.focus(); }}><X className="size-4" /></IconButton>}
+    </span>
+  );
+}
 
 export const Card = ({ title, action, children, className, pad = true }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) => (
   <section className={cx('min-w-0 rounded-lg border bg-surface', className)}>

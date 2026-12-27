@@ -1,4 +1,4 @@
-import { acceptsBinary, deviceLabel, pickDevice } from '../../profiles/pick';
+import { acceptsBinary, deviceLabel, fileNamesOf, pickDevice } from '../../profiles/pick';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleCheck, OctagonX, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { canDownload, runSafetyGate } from '../../core/export/safety';
@@ -6,7 +6,7 @@ import type { DeviceIdentity, ReferenceFile, Severity } from '../../core/export/
 import { importFile } from '../../core/formats/import';
 import { exportTv, type TvResult } from '../../core/tv';
 import { guideOf } from '../components/TvSettings';
-import { cleanFileName, describeFile } from '../../core/ops/filename';
+import { cleanFileName, describeFile, restamp } from '../../core/ops/filename';
 import { summarizeChanges, type ChangeSummary } from '../../core/ops/changes';
 import type { DeviceProfile } from '../../profiles/device';
 import { allBinaries, allDevices, useApp, useFollowed } from '../../store/app';
@@ -16,7 +16,7 @@ import { Button, Card, Empty, Field, Ltr, Modal, Notice, PageHead, StatusBadge, 
 import { parseBinary } from '../../core/binary/engine';
 import { FolderFiles } from '../components/Folder';
 import { ExportFormats } from '../components/ExportFormats';
-import { cairoDay, num, readFile } from '../util';
+import { cairoDay, fileStamp, num, readFile } from '../util';
 
 const SEV: Record<Severity, { icon: typeof CircleCheck; cls: string; label: string }> = {
   pass: { icon: CircleCheck, cls: 'text-good', label: 'سليم' }, warn: { icon: TriangleAlert, cls: 'text-warn', label: 'تنبيه' },
@@ -67,7 +67,7 @@ export function ExportGate() {
 const kindOf = (r: ReferenceFile | null) => { try { return r ? parseBinary(r.profile, r.bytes).info.recordLabel : ''; } catch { return r?.profile.name ?? ''; } };
 const stop = (checks: { severity: Severity; title: string }[]) => checks.find((c) => c.severity === 'block')?.title ?? 'راجع نتيجة الفحص';
 const stemOf = (name: string) => name.replace(/\.[^.]+$/, '');
-const dated = (name: string, ext: string) => `${stemOf(name)}_edited_${cairoDay(new Date())}.${ext}`;
+const dated = (name: string, ext: string) => `${restamp(stemOf(name), fileStamp())}.${ext}`;
 
 const Checks = ({ checks }: { checks: { id: string; severity: Severity; title: string; detail: string }[] }) => (
   <Card title="نتيجة الفحص" pad={false}>
@@ -127,19 +127,27 @@ function TvGate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; b
 }
 
 /** اسم الملف الناتج: يقترح وصفًا لمحتواه، ويمكن تعديله. */
-function useFileName(db: ChannelDb, source: SourceFile, device: DeviceProfile) {
-  const names = device.group?.fileNames ?? [];
+function useFileName(db: ChannelDb, device: DeviceProfile) {
+  const names = fileNamesOf(device);
   const [picked, setPicked] = useState<string | null>(null);
-  const model = picked && names.includes(picked) ? picked : names[0] ?? device.model;
-  const [lang, setLang] = useState<'ar' | 'en'>('ar');
+  const model = picked && names.includes(picked) ? picked : names[0];
   const [typed, setTyped] = useState<string | null>(null);
-  const auto = useMemo(() => describeFile(db, { merged: !!source.merged, device: model, day: cairoDay(new Date()), lang }), [db, source, model, lang]);
+  const [stamp, setStamp] = useState(() => fileStamp());
+  const [held, setHeld] = useState(false);
+  // الوقت في الاسم هو وقت الحفظ؛ يتوقف أثناء الكتابة في الخانة
+  useEffect(() => {
+    if (typed !== null || held) return;
+    const id = setInterval(() => setStamp(fileStamp()), 1000);
+    return () => clearInterval(id);
+  }, [typed, held]);
+  const base = useMemo(() => describeFile(db, { device: model, stamp: '' }), [db, model]);
+  const auto = `${base}_${stamp}`;
   const stem = cleanFileName((typed ?? auto).replace(/\.bin$/i, '')) || auto;
   const field = (
     <div>
       {names.length > 1 && <div className="mb-3"><Field label="تسمية الناتج"><select className="field" dir="ltr" value={model} onChange={(e) => { setPicked(e.target.value); setTyped(null); }}>{names.map((n) => <option key={n}>{n}</option>)}</select></Field></div>}
-      <Field label="اسم الملف"><input className="field" dir="auto" value={typed ?? auto} onChange={(e) => setTyped(e.target.value)} /></Field>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-muted"><span>يُضاف امتداد كل صيغة تلقائيًا</span><button type="button" className="min-h-8 text-petrol-ink underline underline-offset-4" onClick={() => { setTyped(null); if (typed === null) setLang(lang === 'ar' ? 'en' : 'ar'); }}>{typed !== null ? 'الاسم المقترح' : lang === 'ar' ? 'اسم بالإنجليزية' : 'اسم بالعربية'}</button></div>
+      <Field label="اسم الملف"><input className="field" dir="auto" value={typed ?? auto} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)} onChange={(e) => setTyped(e.target.value)} /></Field>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-muted"><span>الجهاز، ثم القمر، ثم التاريخ والوقت. يُضاف امتداد كل صيغة تلقائيًا.</span>{typed !== null && <button type="button" className="min-h-8 text-petrol-ink underline underline-offset-4" onClick={() => setTyped(null)}>الاسم المقترح</button>}</div>
     </div>
   );
   return { name: `${stem}.bin`, field };
@@ -172,7 +180,7 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
   }, [source, latest]);
   const [refAt, setRefAt] = useState<number | null>(null);
   const reference = useMemo<ReferenceFile | null>(() => custom ?? (refAt === null ? undefined : refs[refAt]) ?? refs.find((r) => acceptsBinary(device, { template: r.bytes, profile: r.profile })) ?? refs[0] ?? null, [custom, refs, refAt, device]);
-  const file = useFileName(db, source, device);
+  const file = useFileName(db, device);
   const changes = useMemo(() => summarizeChanges(baseline, db), [baseline, db]);
   const gate = useMemo(() => runSafetyGate({ db, device, target, origin: same ? target : origin, reference }), [db, device, target, origin, same, reference]);
   // أي تغيير في المدخلات يلغي الإقرار السابق: لا يُقبل إقرار على فحص قديم

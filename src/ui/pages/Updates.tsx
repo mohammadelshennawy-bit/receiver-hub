@@ -1,11 +1,10 @@
 import { deviceLabel } from '../../profiles/pick';
 import { useEffect, useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
 import { followUpdate, itemText, matchesDevice, type Match } from '../../core/follow';
 import { allDevices, useApp, useFollowed } from '../../store/app';
 import { FollowBar } from '../components/Follow';
 import { COMPAT_LABEL, itemDate, KIND_LABEL, type Compat, type UpdateItem, type UpdateKind } from '../../core/updates';
-import { Badge, Button, Card, Empty, Field, Ltr, Notice, PageHead, cx, type Tone } from '../components/ui';
+import { Badge, Button, Card, Empty, Field, Ltr, Notice, PageHead, cx, type Tone, SearchInput } from '../components/ui';
 import { fmtDate, fmtDateTime, kb, num } from '../util';
 
 export const COMPAT_TONE: Record<Compat, Tone> = { verified: 'good', review: 'warn', 'flash-warning': 'bad' };
@@ -99,7 +98,7 @@ export function Updates() {
       <FollowBar fresh={alerts} />
       <Card>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <div className="col-span-2 md:col-span-3 xl:col-span-1"><Field label="بحث"><span className="relative block"><Search className="absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden /><input className="field ps-8!" value={q} onChange={(e) => setQ(e.target.value)} placeholder="موديل أو إصدار" /></span></Field></div>
+          <div className="col-span-2 md:col-span-3 xl:col-span-1"><Field label="بحث"><SearchInput value={q} onChange={setQ} placeholder="موديل أو إصدار" /></Field></div>
           {select('chipset', 'المعالج', chipsets.map((c) => [c, c]))}
           {select('brand', 'الماركة', brands.map((c) => [c, c]))}
           {select('kind', 'النوع', SOFT.map((k) => [k, KIND_LABEL[k]]))}

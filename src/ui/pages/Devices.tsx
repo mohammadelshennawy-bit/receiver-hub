@@ -5,7 +5,7 @@ import { itemText, matchesDevice } from '../../core/follow';
 import { allDevices, useApp } from '../../store/app';
 import { FollowBar } from '../components/Follow';
 import type { DeviceProfile } from '../../profiles/device';
-import { Badge, Card, Empty, Ltr, Notice, PageHead, StatusBadge, cx } from '../components/ui';
+import { Badge, Card, Empty, Ltr, Notice, PageHead, StatusBadge, cx, SearchInput } from '../components/ui';
 
 const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (<><dt className="text-muted">{k}</dt><dd className="min-w-0 break-words">{children}</dd></>);
 const list = (xs: string[], empty = 'غير محدد') => (xs.length ? <Ltr>{xs.join(' / ')}</Ltr> : empty);
@@ -24,7 +24,7 @@ export function Devices() {
       <div className="mb-5"><FollowBar scope={false} /></div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <div className="space-y-2">
-          <input className="field" aria-label="بحث في الأجهزة" placeholder="بحث بالموديل أو المعالج" value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchInput aria-label="بحث في الأجهزة" placeholder="بحث بالموديل أو المعالج" value={q} onChange={setQ} />
           <ul className="space-y-1.5">
             {shown.map((x) => (
               <li key={x.id}><button type="button" onClick={() => setId(x.id)} aria-pressed={x.id === d.id}

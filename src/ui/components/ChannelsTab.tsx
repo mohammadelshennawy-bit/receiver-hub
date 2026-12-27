@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowDown, ArrowUp, EyeOff, GripVertical, Lock, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, EyeOff, GripVertical, Lock } from 'lucide-react';
 import { CATEGORIES, classify, isForeign, normName, type Category } from '../../core/ops/classify';
 import { findIssues, ISSUE_LABEL, removeDuplicates, type Issue } from '../../core/ops/cleanup';
 import { moveBefore, moveStep, moveToNumber, ORDER_TEMPLATES, smartOrder } from '../../core/ops/order';
@@ -11,7 +11,7 @@ import { useRowHeight } from '../../store/look';
 import { useStudio } from '../../store/studio';
 import { BAR, CHANNEL_STATE, DOT, ROW_TINT } from './diffStyle';
 import { MarkCard } from './MarkPicker';
-import { Badge, Button, Card, Empty, Field, Ltr, Modal, cx } from './ui';
+import { Badge, Button, Card, Empty, Field, Ltr, Modal, cx, SearchInput } from './ui';
 import { channelsText, num } from '../util';
 
 const GRID = 'grid grid-cols-[1.75rem_1.75rem_2.75rem_minmax(8rem,1.6fr)_9.5rem_3.5rem_3.5rem_minmax(5.5rem,1fr)_4rem] items-center gap-x-2 max-md:grid-cols-[2rem_2rem_2.75rem_minmax(0,1fr)_7.5rem] max-sm:grid-cols-[1.75rem_1.75rem_2.5rem_minmax(0,1fr)_4.5rem] tiny:grid-cols-[1.5rem_2.25rem_minmax(0,1fr)_4.25rem] tiny:gap-x-1';
@@ -189,7 +189,7 @@ export function ChannelsTab() {
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="relative block min-w-48 flex-1"><Search className="absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden /><input aria-label="بحث في القنوات" className="field ps-8!" placeholder="اسم أو تردد أو SID" value={f.q} onChange={(e) => set('q', e.target.value)} /></span>
+          <SearchInput className="min-w-48 flex-1" aria-label="بحث في القنوات" placeholder="اسم أو تردد أو SID" value={f.q} onChange={(v) => set('q', v)} />
           {sel('kind', 'تلفزيون وراديو', [['tv', 'تلفزيون'], ['radio', 'راديو']])}
           {sel('cat', 'كل الفئات', Object.entries(CATEGORIES))}
           {sel('enc', 'التشفير', [['fta', 'مفتوحة'], ['pay', 'مشفرة']])}

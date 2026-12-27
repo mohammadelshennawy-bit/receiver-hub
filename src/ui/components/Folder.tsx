@@ -4,7 +4,7 @@ import { normName } from '../../core/ops/classify';
 import type { FolderFile } from '../../core/folder';
 import { useFolder, type Saved } from '../../store/folder';
 import { fmtDate, kb, num } from '../util';
-import { Button, IconButton, Ltr, Modal, Notice, cx } from './ui';
+import { Button, IconButton, Ltr, Modal, Notice, cx, SearchInput } from './ui';
 
 const RULES = (
   <ul className="list-inside list-disc space-y-1 text-muted">
@@ -82,7 +82,7 @@ export function FolderFiles({ action, onPick, hide }: { action: string; onPick: 
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 font-semibold wrap-anywhere">مجلد العمل: <bdi>{name}</bdi></h3>
         <IconButton label="تحديث الملفات" onClick={() => void refresh()}><RefreshCw className="size-4" /></IconButton>
-        {files.length > 8 && <input type="search" className="field ms-auto max-w-60" placeholder="بحث في المجلد" aria-label="بحث في المجلد" value={q} onChange={(e) => setQ(e.target.value)} />}
+        {files.length > 8 && <SearchInput className="ms-auto max-w-60" placeholder="بحث في المجلد" aria-label="بحث في المجلد" value={q} onChange={setQ} />}
       </div>
       {error ? <Notice tone="bad">{error} <button type="button" className="underline underline-offset-4" onClick={() => void pick()}>اختيار المجلد</button></Notice>
         : !found.length ? <p className="text-muted">{q ? 'لا يوجد ملف بهذا الاسم.' : 'لا توجد ملفات قنوات أخرى في المجلد. ضع ملفاتك فيه ثم اضغط تحديث.'}</p>
