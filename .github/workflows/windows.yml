@@ -1,0 +1,48 @@
+name: Windows
+# يبني برنامج ويندوز، ويثبّته على جهاز GitHub، ويتأكد من اختصار سطح المكتب، ثم يشغّله
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/windows-*']
+    paths: ['desktop/**', 'src/**', 'index.html', 'package-lock.json', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run build
+        working-directory: desktop
+      - name: Install and check the desktop shortcut
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem desktop/release/Receiver-Hub-Setup-*.exe)[0]
+          $p = Start-Process $setup.FullName -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(180000)) { throw 'installer did not finish' }
+          $lnk = Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter '*.lnk' | ForEach-Object { (New-Object -ComObject WScript.Shell).CreateShortcut($_.FullName) } | Where-Object { $_.TargetPath -like '*Receiver Hub.exe' }
+          if (-not $lnk) { throw 'no desktop shortcut' }
+          Write-Host "shortcut -> $($lnk.TargetPath), icon $($lnk.IconLocation)"
+          if (-not (Test-Path $lnk.TargetPath)) { throw 'shortcut target is missing' }
+          "APP_EXE=$($lnk.TargetPath)" >> $env:GITHUB_ENV
+      - name: Run the installed app
+        working-directory: desktop
+        timeout-minutes: 5
+        shell: pwsh
+        run: node smoke.mjs "$env:APP_EXE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: checks, path: 'desktop/smoke-*.png', if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: Receiver-Hub-Setup, path: 'desktop/release/Receiver-Hub-Setup-*.exe', if-no-files-found: error, compression-level: 0 }

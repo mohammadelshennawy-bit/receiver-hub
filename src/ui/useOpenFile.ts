@@ -3,7 +3,7 @@ import type { TextEncodingName } from '../core/encoding';
 import { openFile } from '../core/formats/import';
 import { allBinaries, useApp } from '../store/app';
 import { useFiles } from '../store/files';
-import { pairProblem, toSource, useStudio, type OpenedFile } from '../store/studio';
+import { toSource, useStudio, type OpenedFile } from '../store/studio';
 
 interface LoadOptions { encoding?: TextEncodingName; synthetic?: boolean; itemId?: string }
 
@@ -23,8 +23,6 @@ export function useOpenFile() {
       const { source, setLatest } = useStudio.getState();
       const { r, file } = await load(name, bytes, o.compare ? { ...o, encoding: o.encoding ?? source?.encoding } : o);
       if (o.compare && source) {
-        const problem = pairProblem(source.merged?.original.source ?? source, file.source);
-        if (problem) throw new Error(problem);
         setLatest(file);
       } else open(r.name, r, o.synthetic);
       setError(null);

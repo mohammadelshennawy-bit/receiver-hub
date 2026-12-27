@@ -3,6 +3,7 @@ import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
 import type { BinaryProfile } from '../core/binary/profile';
 import type { ImportFormat, ImportResult } from '../core/formats/import';
 import type { TextEncodingName } from '../core/encoding';
+import type { MergeMode } from '../core/ops/pair';
 import type { SatScope } from '../core/ops/satellites';
 import type { Channel, ChannelDb } from '../core/schema';
 
@@ -21,11 +22,6 @@ export interface OpenedFile { source: SourceFile; db: ChannelDb }
 interface Step { db: ChannelDb; source: SourceFile; baseline: ChannelDb; label: string }
 
 export const toSource = (name: string, r: ImportResult, synthetic = false): SourceFile => ({ name, format: r.format, label: r.formatLabel, encoding: r.encoding, synthetic, binary: r.binary && { template: r.binary.template, profile: r.binary.profile }, tv: r.tv });
-/** سبب منع مقارنة الملفين، أو null */
-export function pairProblem(a: SourceFile, b: SourceFile): string | null {
-  if (!a.tv !== !b.tv) return 'أحد الملفين لشاشة والآخر لريسيفر. اختر ملفين من النوع نفسه.';
-  return a.tv && b.tv && a.tv.format !== b.tv.format ? `الأصلي ${a.tv.label}، والجديد ${b.tv.label}. اختر ملفين من الشاشة نفسها.` : null;
-}
 export type StudioTab = 'channels' | 'tps' | 'merge';
 interface Saved { source: SourceFile; baseline: ChannelDb; db: ChannelDb; latest?: OpenedFile | null; savedAt: string }
 
@@ -43,6 +39,8 @@ interface StudioState {
   onlySelected: boolean;
   /** الملف «الجديد» المفتوح بجانب «الأصلي» */
   latest: OpenedFile | null;
+  /** طريقة الدمج المطلوبة عند فتح الملفين، أو null للمناسبة لهما */
+  pairMode: MergeMode | null;
   /** الجهاز المستهدف بالتصدير: يُحفظ بين الجلسات. null = الأنسب للملف */
   target: string | null;
   setTarget(id: string): void;
@@ -51,7 +49,7 @@ interface StudioState {
   setSatScope(s: SatScope): void;
   setTab(tab: StudioTab, onlySelected?: boolean): void;
   setLatest(f: OpenedFile | null): void;
-  openPair(original: OpenedFile, latest: OpenedFile): void;
+  openPair(original: OpenedFile, latest: OpenedFile, mode?: MergeMode): void;
   open(name: string, r: ImportResult, synthetic?: boolean): void;
   close(): void;
   /** as: الناتج ملف آخر (مدمج) له مصدره وأصله، ويعيده التراجع */
@@ -89,16 +87,16 @@ export const useStudio = create<StudioState>((set, get) => {
     return new Set([...get().selected].filter((id) => alive.has(id)));
   };
   const now = (label: string): Step => { const { db, source, baseline } = get(); return { db: db!, source: source!, baseline: baseline!, label }; };
-  const show = (original: OpenedFile, latest: OpenedFile | null, tab: StudioTab) => {
-    set({ source: original.source, baseline: original.db, db: original.db, latest, past: [], future: [], selected: new Set(), tab, onlySelected: false });
+  const show = (original: OpenedFile, latest: OpenedFile | null, tab: StudioTab, pairMode: MergeMode | null = null) => {
+    set({ source: original.source, baseline: original.db, db: original.db, latest, past: [], future: [], selected: new Set(), tab, onlySelected: false, pairMode });
     persist();
   };
   return {
-    ready: false, source: null, baseline: null, db: null, past: [], future: [], selected: new Set(), tab: 'channels', onlySelected: false, latest: null, target: savedTarget(), setTarget(target) { set({ target }); try { localStorage.setItem(TARGET_KEY, target); } catch { /* تصفح خاص */ } }, satScope: savedScope(),
+    ready: false, source: null, baseline: null, db: null, past: [], future: [], selected: new Set(), tab: 'channels', onlySelected: false, latest: null, pairMode: null, target: savedTarget(), setTarget(target) { set({ target }); try { localStorage.setItem(TARGET_KEY, target); } catch { /* تصفح خاص */ } }, satScope: savedScope(),
     setSatScope(satScope) { set({ satScope }); try { localStorage.setItem(SCOPE_KEY, satScope); } catch { /* تصفح خاص */ } },
     setTab: (tab, onlySelected = false) => set({ tab, onlySelected }),
-    setLatest(latest) { set(latest ? { latest, tab: 'merge' } : { latest }); persist(); },
-    openPair: (original, latest) => show(original, latest, 'merge'),
+    setLatest(latest) { set(latest ? { latest, tab: 'merge', pairMode: null } : { latest }); persist(); },
+    openPair: (original, latest, mode) => show(original, latest, 'merge', mode),
     open: (name, r, synthetic = false) => show({ source: toSource(name, r, synthetic), db: r.db }, null, 'channels'),
     close() {
       clearTimeout(timer);

@@ -139,6 +139,9 @@ export function runSafetyGate(ctx: ExportContext): GateResult {
     if (ref.profile.favorites.exclusive && ctx.db.channels.some((c) => (c.favs & 255) & ((c.favs & 255) - 1))) add('multi-fav', 'warn', 'قنوات في أكثر من مفضلة', 'الموثق في هذه الصيغة مجموعة واحدة لكل قناة، وقد يتجاهل الجهاز الجمع بين مجموعتين.');
     const noPid = ctx.db.channels.filter((c) => !c.raw && !c.vpid && !c.apid).length;
     if (noPid) add('pids', 'warn', `${noPid} قناة بلا PID`, 'أُضيفت من مصدر لا يحمل PID، وتحتاج بحثًا على ترددها من الجهاز.');
+    const used = new Set(ctx.db.channels.map((c) => c.tpId));
+    const noRate = ctx.db.transponders.filter((t) => t.sr < 100 && used.has(t.id)).map((t) => `${t.freq} ${t.pol}`);
+    if (noRate.length) add('rate', 'warn', `${noRate.length} تردد بلا معدل ترميز`, `لن تعمل قنواتها حتى تكتبه من تبويب الترددات: ${noRate.slice(0, 5).join('، ')}.`);
     const dangling = ctx.db.channels.filter((c) => !c.tpId).length;
     if (dangling) add('dangling', 'warn', `${dangling} قناة بلا تردد`, 'موجودة هكذا في الملف الأصلي. يمكن حذفها من أداة التنظيف.');
     if (group?.testedOn) add('hardware', 'warn', `جُرِّب على ${group.testedOn}`, 'على جهاز أو معالج آخر لم يُجرَّب بعد. احتفظ بنسخة من قنوات الجهاز على فلاشة USB قبل التحميل.');

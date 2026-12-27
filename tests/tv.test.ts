@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { checksum } from '../src/core/checksum';
 import { openFile } from '../src/core/formats/import';
 import { transferOrder } from '../src/core/ops/transfer';
-import type { ChannelDb } from '../src/core/schema';
+import { planAdd } from '../src/core/ops/tvadd';
+import { comparePair, mergePair, presetFor } from '../src/core/ops/pair';
+import { diffDbs } from '../src/core/ops/merge';
+import { emptyDb, newChannel, type ChannelDb } from '../src/core/schema';
 import { detectTv, exportTv, parseTv, type TvFormatId } from '../src/core/tv';
 import { TV_BRANDS, TV_GUIDE } from '../src/data/tv';
 import { readTar } from '../src/core/tv/boards';
@@ -48,7 +51,7 @@ function scm() {
   FREQ.forEach((f, i) => { const at = 4 + i * 45; t[at] = 1; w.setInt32(at + 1, i, true); w.setInt32(at + 5, 0, true); w.setInt32(at + 9, f, true); w.setInt32(at + 13, 27500, true); w.setInt32(at + 17, i % 2, true); });
   return zipSync({ 'map-SateD': b, 'TransponderDataBase.dat': t, CloneInfo: enc('x') });
 }
-async function samsungZip() {
+async function samsungZip(sidInId = false) {
   const SQL = await initSqlJs();
   const be = (s: string) => `cast(x'${[...s].map((c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('')}' as text)`;
   const sat = new SQL.Database(), ch = new SQL.Database();
@@ -57,7 +60,7 @@ async function samsungZip() {
   ch.run('create table CHNL(chId integer PRIMARY KEY, chType integer, chNum integer, freq integer); create table SRV(srvId integer PRIMARY KEY, chId integer, major integer, progNum integer, srvName text, srvType integer, hidden bool, scrambled bool, lockMode bool, numSel bool, elim bool, tsid integer, vidPid integer); create table SRV_DVB(srvId integer PRIMARY KEY, onid integer); create table SRV_FAV(sfavId integer PRIMARY KEY AUTOINCREMENT, srvId integer, fav integer, pos integer)');
   NAMES.forEach((n, i) => {
     // معرّفات 64 بت كما في الملفات الحقيقية: لا يجوز أن تمر عبر Number
-    const id = `480871969475002620${i}`;
+    const id = sidInId ? String((0x7000n << 48n) + (BigInt(i) << 40n) + (BigInt(100 + i) << 23n) + (BigInt(i + 1) << 10n) + 0x3fen) : `480871969475002620${i}`;
     sat.run(`insert into SAT_TP values (${i}, 1, ${FREQ[i] * 1000}, ${i % 2}, 27500)`);
     ch.run(`insert into CHNL values (${i}, 7, ${i}, 0); insert into SRV values (${id}, ${i}, ${i + 1}, ${100 + i}, ${be(n)}, 1, 0, 0, 0, 1, 0, ${i}, 0); insert into SRV_DVB values (${id}, 1)`);
   });
@@ -104,7 +107,7 @@ async function tcl() {
 }
 const csv = () => enc(`---DVBS Program Data!---\r\nx\r\nChannel Number,LCN,Channel Name,Service Type,Transponder,SatName\r\n${NAMES.map((n, i) => `${i},${i + 1},${n},DTV,${FREQ[i]} V 27500,Nilesat`).join('\r\n')}\r\n[E]\r\n`);
 
-const FILES: [TvFormatId, () => Uint8Array | Promise<Uint8Array>][] = [['lg-xml', lgXml], ['lg-json', lgJson], ['sony-sdb', sonyKdl], ['samsung-scm', scm], ['samsung-zip', samsungZip], ['mediatek-xml', mtk],
+const FILES: [TvFormatId, () => Uint8Array | Promise<Uint8Array>][] = [['lg-xml', lgXml], ['lg-json', lgJson], ['sony-sdb', sonyKdl], ['samsung-scm', scm], ['samsung-zip', () => samsungZip()], ['mediatek-xml', mtk],
   ['hisense-servicelist', () => servicelist(false)], ['hisense-servicelist', () => servicelist(true)], ['hisense-channel', channelDb], ['tcl-tar', tcl], ['dvbs-csv', csv]];
 
 describe('ملفات الشاشات', () => {
@@ -196,5 +199,67 @@ describe('ملفات الشاشات', () => {
     if (n.kind !== 'object') throw new Error();
     expect(s.slice(n.props.get('b')!.start, n.props.get('b')!.end)).toBe('[1, {"c": true}]');
     expect(() => scanJson('{"a" 1}')).toThrow();
+  });
+});
+
+/** ريسيفر: القنوات نفسها بأسماء ولغة مختلفة وترتيب معكوس، ومعها قنوات ليست في الشاشة */
+const receiver = (): ChannelDb => ({
+  ...emptyDb(), satellites: [{ id: 's', name: 'Nilesat 7W', position: -7 }],
+  transponders: [...new Set([...FREQ, 12399])].map((f) => ({ id: `t${f}`, satId: 's', freq: f + 1, sr: 27500, pol: FREQ.indexOf(f) % 2 === 1 ? 'H' as const : 'V' as const })),
+  channels: [
+    ...NAMES.map((n, i) => newChannel({ id: `c${i}`, name: `${n} HD`, tpId: `t${FREQ[i]}`, sid: 100 + i, vpid: 500 + i, apid: 600 + i })).reverse(),
+    newChannel({ id: 'add', name: 'إضافة', tpId: 't11315', sid: 900, vpid: 901, apid: 902, pcr: 901 }),
+    newChannel({ id: 'far', name: 'Far', tpId: 't12399', sid: 910, vpid: 911, apid: 912 }),
+  ],
+});
+describe('مطابقة ملفين لجهازين مختلفين', () => {
+  // في عينة servicelist آخر قناة على قمر آخر
+  const common = (fmt: TvFormatId) => (fmt === 'hisense-servicelist' ? 4 : 5);
+  const ADDS: typeof FILES = [['lg-xml', lgXml], ['lg-json', lgJson], ['samsung-zip', () => samsungZip(true)], ['tcl-tar', tcl], ['hisense-servicelist', () => servicelist(false)]];
+  it.each(FILES.filter(([f], i) => f !== 'mediatek-xml' && i !== 7))('ترتيب الريسيفر يُفرض على %s', async (fmt, make) => {
+    const src = await make(), tv = await parseTv(fmt, src), mine = receiver();
+    // العينات تختلف في الاستقطاب، فيؤخذ من الشاشة نفسها
+    for (const t of mine.transponders) t.pol = tv.db.transponders.find((x) => Math.abs(x.freq - t.freq) <= 1)?.pol ?? 'V';
+    const pairs = diffDbs(mine, tv.db).pairs;
+    expect(pairs.length).toBe(common(fmt));
+    const r = transferOrder(mine, tv.db, { keepNew: new Set(tv.db.channels.map((c) => c.id)), place: 'end', rename: false, favs: tv.caps.favs, flags: false });
+    const out = await exportTv(fmt, src, r.db);
+    expect(out.bytes).not.toBeNull();
+    expect((await parseTv(fmt, out.bytes!)).db.channels.map((c) => c.name.trim())).toEqual(common(fmt) === 5 ? [...NAMES].reverse() : [...NAMES.slice(0, 4).reverse(), NAMES[4]]);
+  });
+  it('لا يُفترض أن قمرين مجهولين واحد إذا لم تتطابق تردداتهما', async () => {
+    const tv = (await parseTv('sony-sdb', sonyKdl())).db, box = receiver();
+    for (const t of box.transponders) t.freq += 40;
+    expect(diffDbs(box, tv).pairs).toEqual([]);
+  });
+  it('ملف Samsung بأرقام غير معروفة يقبل الترتيب ولا يقبل الإضافة', async () => {
+    expect((await parseTv('samsung-zip', await samsungZip())).caps.add).toBeUndefined();
+  });
+  it.each(ADDS)('%s: تُضاف الناقصة على تردد موجود، وتُمنع على تردد غير موجود', async (fmt, make) => {
+    const src = await make(), tv = await parseTv(fmt, src), mine = receiver();
+    for (const t of mine.transponders) t.pol = tv.db.transponders.find((x) => Math.abs(x.freq - t.freq) <= 1)?.pol ?? 'V';
+    const plan = planAdd(mine, tv.db, tv.caps, diffDbs(mine, tv.db).missing.filter((c) => c.id !== 'c4' || common(fmt) === 5));
+    expect([[...plan.donors.keys()], [...plan.blocked]]).toEqual([['add'], [['far', 'tp']]]);
+    const r = transferOrder(mine, tv.db, { keepNew: new Set(), place: 'end', rename: true, favs: tv.caps.favs, add: plan.donors });
+    const out = await exportTv(fmt, src, r.db);
+    expect(out.checks.filter((c) => c.severity === 'block')).toEqual([]);
+    const back = (await parseTv(fmt, out.bytes!)).db;
+    expect(back.channels.map((c) => c.name.trim())).toEqual([...NAMES.slice(0, common(fmt)).map((n) => `${n} HD`).reverse(), 'إضافة']);
+    expect(back.channels[common(fmt)]).toMatchObject({ sid: 900, tpId: back.channels.find((c) => c.sid === 103)!.tpId });
+  });
+  it('العكس: ترتيب الشاشة يُفرض على الريسيفر مع إضافة الناقص', async () => {
+    const tv = (await parseTv('lg-xml', lgXml())).db, box = receiver();
+    for (const t of box.transponders) t.pol = tv.transponders.find((x) => Math.abs(x.freq - t.freq) <= 1)?.pol ?? 'V';
+    box.channels = box.channels.filter((c) => c.sid !== 102);
+    const pair = comparePair(tv, box, null);
+    const run = (m: 'order' | 'orderadd') => mergePair(tv, box, pair, presetFor(pair, m), { base: 'latest', likeMine: true, place: 'end', elsewhere: m === 'orderadd' }).db.channels.map((c) => c.sid);
+    expect(run('order')).toEqual([100, 101, 103, 104, 900, 910]);
+    expect(run('orderadd')).toEqual([100, 101, 102, 103, 104, 900, 910]);
+  });
+  it('ملف بلا ترددات: الاسم أولًا، ثم بيانات البث غير المكررة', () => {
+    const at = (list: [string, number][]): ChannelDb => ({ ...emptyDb(), channels: list.map(([name, sid]) => newChannel({ id: `${name}${sid}`, name, tpId: null, sid, tsid: 5, onid: 6 })) });
+    const d = diffDbs(at([['A', 1], ['قناة', 2], ['X', 3], ['Y', 3]]), at([['Qanat', 2], ['A', 9], ['Z', 3]]));
+    expect(d.pairs.map((p) => [p.mine.name, p.latest.name])).toEqual([['قناة', 'Qanat'], ['A', 'A']]);
+    expect([d.how, d.missing.length, d.newChannels.length]).toEqual([{ tp: 0, name: 1, service: 1 }, 2, 1]);
   });
 });

@@ -1,6 +1,6 @@
 import { emptyDb, newId, type Channel, type ChannelDb } from '../schema';
 import { applyEdits, decodeDvb, element, elements, escapeXml, fromBin, readText, scanJson, toBin, unescapeXml, writeText, type Edit, type JsonNode, type Span } from './text';
-import { codecOfService, kindOfService, renumber, type Slot, type TvParsed } from './types';
+import { codecOfService, kindOfService, nextNumbers, renumber, type Inserted, type NewRecord, type Slot, type TvParsed } from './types';
 
 const RADIO = 0x4000;
 const hexBytes = (h: string) => Uint8Array.from(h.trim().match(/../g) ?? [], (x) => parseInt(x, 16));
@@ -94,11 +94,28 @@ export function parseLgXml(data: Uint8Array): TvParsed {
   const model = element(s, 'ModelName');
   return {
     format: 'lg-xml', brand: 'LG', label: 'LG GlobalClone (.TLL XML)', model: model ? s.slice(model.start, model.end) : undefined, db, sampleTested: true,
-    caps: { rename: !opaque, remove: 'delete', lock: true, skip: true, favs },
+    caps: { rename: !opaque, remove: 'delete', lock: true, skip: true, favs, ...(isSat && !opaque && { add: { pids: items.some((x) => x.f.has('videoPid')) } }) },
     notes: opaque ? ['أسماء هذا الملف مخزنة بترميز قديم لا يُعاد كتابته بأمان، فتعديل الأسماء متوقف.'] : [],
   };
 }
 
+export function insertLgXml(data: Uint8Array, list: NewRecord[]): Inserted {
+  const s = toBin(data);
+  const { items, n } = xmlLive(s);
+  const next = nextNumbers(items);
+  const last = xmlItems(s).at(-1)!;
+  const close = s.indexOf('</ITEM>', last.span.end) + '</ITEM>'.length;
+  const nl = s.slice(close).match(/^\r?\n/)?.[0] ?? '';
+  const blocks = list.map((r) => {
+    const x = items.find((i) => i.ref === r.donor);
+    if (!x) throw new Error('السجل المطلوب نسخه غير موجود في الملف.');
+    const values: Record<string, number> = { prNum: next(r.kind) | (n(x, 'prNum') & ~0x3fff), service_id: r.sid, programNo: r.sid, videoPid: r.vpid, audioPid: r.apid, pcrPid: r.pcr || r.vpid || r.apid, isScrambled: r.scrambled ? 1 : 0, isBlocked: 0, isSkipped: 0, isUserSelCHNo: 1, mapAttr: n(x, 'mapAttr') & ~0xff };
+    for (const [k] of x.f) if (k.startsWith('favoriteIdx')) values[k] = 250;
+    const edits = Object.entries(values).flatMap(([k, v]): Edit[] => { const p = x.f.get(k); return p ? [{ start: p.start - x.span.start, end: p.end - x.span.start, text: String(v) }] : []; });
+    return `<ITEM>${applyEdits(s.slice(x.span.start, x.span.end), edits)}</ITEM>`;
+  });
+  return { data: fromBin(s.slice(0, close) + blocks.map((b) => nl + b).join('') + s.slice(close)), refs: list.map((_, i) => last.ref + 1 + i) };
+}
 export function writeLgXml(data: Uint8Array, db: ChannelDb): Uint8Array {
   const s = toBin(data);
   const { items, val, n } = xmlLive(s);
@@ -193,11 +210,28 @@ export function parseLgJson(data: Uint8Array): TvParsed {
   const model = element(s, 'modelName') ?? element(s, 'ModelName');
   return {
     format: 'lg-json', brand: 'LG', label: 'LG webOS 5+ (.TLL JSON)', model: model ? s.slice(model.start, model.end) : undefined, db, sampleTested: true,
-    caps: { rename: true, remove: 'hide', lock: true, skip: true, favs: 0 },
+    caps: { rename: true, remove: 'hide', lock: true, skip: true, favs: 0, ...(isSat && { add: { pids: true } }) },
     notes: ['بعض إصدارات webOS 5 وما بعدها ترفض استيراد القوائم المعدّلة أو تتجاهل ترتيبها. القنوات المحذوفة تُنقل للنهاية وتُخفى.'],
   };
 }
 
+export function insertLgJson(data: Uint8Array, list: NewRecord[]): Inserted {
+  const { s, start, end, json, root, items, get } = legacy(data);
+  const next = nextNumbers(items);
+  const all = root.kind === 'object' ? root.props.get('channelList') : undefined;
+  if (all?.kind !== 'array') throw new Error('ملف LG لا يحتوي قائمة قنوات.');
+  const blocks = list.map((r) => {
+    const x = items.find((i) => i.ref === r.donor);
+    if (!x) throw new Error('السجل المطلوب نسخه غير موجود في الملف.');
+    const values: Record<string, unknown> = { majorNumber: next(r.kind) | (Number(get(x.node, 'majorNumber')) & ~0x3fff), SVCID: r.sid, programNum: r.sid, videoPid: r.vpid || 0x1fff, audioPid: r.apid || 0x1fff, pcrPid: r.pcr || r.vpid || r.apid, scrambled: r.scrambled, locked: false, skipped: false, Invisible: false };
+    const at = x.node.start;
+    const edits = Object.entries(values).flatMap(([k, v]): Edit[] => { const p = x.node.kind === 'object' ? x.node.props.get(k) : undefined; return p ? [{ start: p.start - at, end: p.end - at, text: JSON.stringify(v) }] : []; });
+    return applyEdits(json.slice(at, x.node.end), edits);
+  });
+  if (writeText(escapeXml(json)) !== s.slice(start, end)) throw new Error('ترميز XML في هذا الملف مختلف عن المتوقع، فلا يمكن ضمان بقاء باقي بياناته كما هي.');
+  const at = all.items.at(-1)!.end;
+  return { data: fromBin(s.slice(0, start) + writeText(escapeXml(json.slice(0, at) + blocks.map((b) => ',' + b).join('') + json.slice(at))) + s.slice(end)), refs: list.map((_, i) => all.items.length + i) };
+}
 export function writeLgJson(data: Uint8Array, db: ChannelDb): Uint8Array {
   const { s, start, end, json, items, get } = legacy(data);
   const { number, removed } = renumber(items as Slot[], db);

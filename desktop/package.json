@@ -1,0 +1,54 @@
+{
+  "name": "receiver-hub-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "مركز الريسيفر: نسخة ويندوز",
+  "author": "Receiver Hub",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "node smoke.mjs",
+    "build": "electron-builder --win --x64 --publish never"
+  },
+  "build": {
+    "appId": "receiverhub.desktop",
+    "productName": "Receiver Hub",
+    "electronLanguages": [
+      "ar",
+      "en-US"
+    ],
+    "files": [
+      "main.cjs",
+      {
+        "from": "../dist",
+        "to": "dist"
+      }
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "Receiver-Hub-Setup-${version}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "shortcutName": "مركز الريسيفر",
+      "installerLanguages": [
+        "ar_SA",
+        "en_US"
+      ],
+      "language": "1025",
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  }
+}

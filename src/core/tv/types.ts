@@ -16,6 +16,17 @@ export interface TvCaps {
   skip: boolean;
   /** عدد مجموعات المفضلة القابلة للتعديل */
   favs: number;
+  /** يقبل إضافة قناة بنسخ سجل على التردد نفسه. pids: الصيغة تخزن PID فيلزم أن يحمله المصدر */
+  add?: { pids: boolean };
+}
+/** قناة جديدة: تُنسخ من سجل donor، والاسم والرقم يُكتبان بعدها كأي تعديل. */
+export interface NewRecord { donor: Ref; kind: ChannelKind; sid: number; vpid: number; apid: number; pcr: number; pmt: number; scrambled: boolean }
+export interface Inserted { data: Uint8Array; refs: Ref[] }
+/** أول رقم خالٍ بعد كل قائمة، حتى لا يتزحزح ترقيم القنوات الموجودة */
+export function nextNumbers(slots: Slot[]) {
+  const top = { tv: 0, radio: 0 };
+  for (const s of slots) top[s.kind] = Math.max(top[s.kind], s.number);
+  return (kind: ChannelKind) => ++top[kind];
 }
 export interface TvParsed {
   format: TvFormatId;

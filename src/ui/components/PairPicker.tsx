@@ -4,7 +4,7 @@ import { ACCEPTED } from '../../core/formats/import';
 import { demoFile, DEMO_FILE_NAME, demoNewerFile } from '../../data/demo';
 import { useFiles } from '../../store/files';
 import { useFolder } from '../../store/folder';
-import { pairProblem, useStudio } from '../../store/studio';
+import { useStudio } from '../../store/studio';
 import { useOpenFile } from '../useOpenFile';
 import { fmtDate, readFile } from '../util';
 import { Button, Ltr, Notice, cx } from './ui';
@@ -47,8 +47,6 @@ export function PairPicker({ initial, onDone }: { initial?: PickedFile[]; onDone
     const one = async (title: string, f: PickedFile) => { try { return (await load(f.name, f.bytes, { synthetic })).file; } catch (e) { throw new Error(`${title}: ${(e as Error).message}`); } };
     try {
       const original = await one('الملف الأصلي', x), latest = await one('الملف الجديد', y);
-      const problem = pairProblem(original.source, latest.source);
-      if (problem) throw new Error(problem);
       openPair(original, latest);
       onDone?.();
     } catch (e) { setError((e as Error).message); }
@@ -56,9 +54,9 @@ export function PairPicker({ initial, onDone }: { initial?: PickedFile[]; onDone
   return (
     <div className="space-y-4">
       <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <Slot title="الأصلي" hint="ملفك المرتب الذي تعمل به الآن." value={a} onPick={setA} onDropMany={(f) => void both(f)} />
+        <Slot title="الأصلي" hint="ملفك المرتب، من ريسيفر أو شاشة." value={a} onPick={setA} onDropMany={(f) => void both(f)} />
         <Button variant="ghost" className="self-center justify-self-center" disabled={!a && !b} onClick={() => { setA(b); setB(a); }}><ArrowLeftRight className="size-4" aria-hidden />تبديل</Button>
-        <Slot title="الجديد" hint="الملف الأحدث الذي نزّلته أو أخرجته من جهاز آخر." value={b} onPick={setB} onDropMany={(f) => void both(f)} />
+        <Slot title="الجديد" hint="ملف أحدث، أو ملف جهاز آخر تريد نقل ترتيبك إليه." value={b} onPick={setB} onDropMany={(f) => void both(f)} />
       </div>
       {error && <Notice tone="bad" title="تعذّر فتح الملفين">{error}</Notice>}
       <div className="flex flex-wrap items-center gap-2">

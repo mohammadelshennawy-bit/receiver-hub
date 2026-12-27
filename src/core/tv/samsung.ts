@@ -2,7 +2,7 @@ import { unzipSync, zipSync } from 'fflate';
 import type { Database, SqlJsStatic } from 'sql.js';
 import { equalBytes } from '../bytes';
 import { emptyDb, newId, type Channel, type ChannelDb } from '../schema';
-import { codecOfService, kindOfService, renumber, type Slot, type TvParsed } from './types';
+import { codecOfService, kindOfService, nextNumbers, renumber, type Inserted, type NewRecord, type Slot, type TvParsed } from './types';
 
 export type Files = Record<string, Uint8Array>;
 export const unzip = (data: Uint8Array): Files => unzipSync(data);
@@ -17,6 +17,26 @@ export async function loadSql(): Promise<void> {
 }
 export const openDb = (b: Uint8Array): Database => { if (!sql) throw new Error('محرك SQLite غير محمّل.'); return new sql.Database(b); };
 export const rowsOf = (d: Database, q: string) => { const r = d.exec(q)[0]; return r ? r.values.map((v) => Object.fromEntries(r.columns.map((c, i) => [c, v[i]]))) : []; };
+
+type Cell = string | number | null | Uint8Array;
+/** ينسخ صفًا داخل جدوله بكل أعمدته، ما عدا القيم المعطاة. القيمة big تُكتب عددًا كاملًا بلا فقد دقة. */
+export function cloneRow(d: Database, table: string, where: string, args: Cell[], values: Record<string, Cell | { big: string }>, omit: string[] = []) {
+  const cols = rowsOf(d, `pragma table_info("${table}")`).map((r) => String(r.name)).filter((c) => !omit.includes(c));
+  const given = new Map(Object.entries(values).map(([k, v]) => [k.toLowerCase(), v]));
+  const params: Cell[] = [];
+  const list = cols.map((c) => {
+    const v = given.get(c.toLowerCase());
+    if (v === undefined) return `"${c}"`;
+    if (v && typeof v === 'object' && 'big' in v) { params.push(v.big); return 'cast(? as integer)'; }
+    params.push(v as Cell);
+    return '?';
+  });
+  d.run(`insert into "${table}" (${cols.map((c) => `"${c}"`).join(',')}) select ${list.join(',')} from "${table}" where ${where}`, [...params, ...args]);
+  if (d.getRowsModified() !== 1) throw new Error(`تعذّر نسخ سجل القناة داخل جدول ${table}.`);
+}
+
+/** رقم الخدمة داخل srvId */
+const sidOf = (srvId: string) => Number((BigInt(srvId) >> 23n) & 0xffffn);
 
 /* ---------- Samsung .zip: ‏Tizen من 2015 (سلسلة J) وما بعدها، قواعد SQLite ---------- */
 
@@ -85,12 +105,37 @@ export function parseSamsungZip(data: Uint8Array): TvParsed {
     db.channels = [...chans.filter((c) => c.kind === 'tv'), ...chans.filter((c) => c.kind === 'radio')];
     return {
       format: 'samsung-zip', brand: 'Samsung', label: `Samsung Tizen (.zip، قائمة ${list.split('/').pop()})`, db, sampleTested: true,
-      caps: { rename: enc !== 'envelope', remove: 'delete', lock: true, skip: true, favs: 5 },
+      caps: { rename: enc !== 'envelope', remove: 'delete', lock: true, skip: true, favs: 5, ...(enc !== 'envelope' && tps.size > 0 && rows.every((r) => sidOf(String(r.id)) === Number(r.sid)) && { add: { pids: true } }) },
       notes: enc === 'envelope' ? ['أسماء هذه النسخة (1242) لا يُعاد كتابتها بأمان، فتعديل الأسماء متوقف.'] : [],
     };
   } finally { d.close(); }
 }
 
+export function insertSamsungZip(data: Uint8Array, list: NewRecord[]): Inserted {
+  const files = unzip(data);
+  const name = samsungList(files)!;
+  const d = openDb(files[name]);
+  try {
+    const next = nextNumbers(slotsOf(rowsOf(d, QUERY)));
+    d.run('begin');
+    const refs = list.map((r) => {
+      const donor = String(r.donor);
+      const own = rowsOf(d, `select progNum sid from SRV where srvId=${BigInt(donor)}`)[0];
+      if (!own) throw new Error('السجل المطلوب نسخه غير موجود في الملف.');
+      // srvId: رقم الخدمة من البت 23، ورقم القناة من البت 10، وما فوقهما يصف القمر والتردد
+      const sid = Number(own.sid);
+      if (sidOf(donor) !== sid) throw new Error('أرقام القنوات في هذه النسخة من ملفات Samsung بتركيب غير معروف، فلا تُضاف إليها قنوات.');
+      const num = next(r.kind);
+      const id = String((BigInt(donor) & ~(0x1fffffffn << 10n)) | (BigInt(r.sid) << 23n) | (BigInt(num & 0x1fff) << 10n));
+      cloneRow(d, 'SRV', 'srvId=cast(? as integer)', [donor], { srvId: { big: id }, major: num, progNum: r.sid, vidPid: r.vpid || 0x1fff, pcr: r.pcr || r.vpid || r.apid, scrambled: r.scrambled ? 1 : 0, lockMode: 0, numSel: 1, hidden: 0 });
+      cloneRow(d, 'SRV_DVB', 'srvId=cast(? as integer)', [donor], { srvId: { big: id } });
+      return id;
+    });
+    d.run('commit');
+    d.run('reindex');
+    return { data: zip({ ...files, [name]: d.export() }), refs };
+  } finally { d.close(); }
+}
 export function writeSamsungZip(data: Uint8Array, db: ChannelDb): Uint8Array {
   const files = unzip(data);
   const list = samsungList(files)!;

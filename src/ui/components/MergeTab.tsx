@@ -8,6 +8,7 @@ import { describeFile } from '../../core/ops/filename';
 import { addMark } from '../../core/ops/mark';
 import { commonOf, satsInScope } from '../../core/ops/satellites';
 import { transferOrder } from '../../core/ops/transfer';
+import { ADD_BLOCK, planAdd, type AddBlock } from '../../core/ops/tvadd';
 import { normName } from '../../core/ops/classify';
 import type { ChannelDb } from '../../core/schema';
 import { demoNewerFile } from '../../data/demo';
@@ -32,9 +33,12 @@ const MODES: { id: MergeMode; label: string; help: string }[] = [
   { id: 'sync', label: 'تحديث الأصلي بالكامل', help: 'مثل السابق، ويُحذف ما لم يعد في الجديد.' },
   { id: 'retune', label: 'تصحيح الترددات فقط', help: 'قنواتك نفسها بتردداتها الجديدة، بلا إضافة ولا حذف.' },
   { id: 'base', label: 'الجديد أساسًا + الناقص', help: 'ترتيب الجديد ومفضلاته، ويُضاف إليه ما في الأصلي وليس فيه.' },
-  { id: 'order', label: 'الجديد بترتيب الأصلي', help: 'قنوات الجديد وتردداته، مرتبة مثل الأصلي. المطابقة باسم القناة، أو ببياناتها إذا اختلفت اللغة.' },
+  { id: 'order', label: 'الجديد بترتيب الأصلي', help: 'قنوات الجديد وتردداته، مرتبة مثل الأصلي. المطابقة بالتردد ورقم الخدمة، ثم بالاسم، ثم ببيانات البث.' },
+  { id: 'orderadd', label: 'الجديد بترتيب الأصلي + الناقص', help: 'مثل السابق، وتُضاف القنوات الموجودة في الأصلي وحده، كل قناة في مكانها.' },
 ];
 const PAGE = 200;
+const isLikeMine = (m: MergeMode) => m === 'order' || m === 'orderadd';
+const isNewBase = (m: MergeMode) => m === 'base' || isLikeMine(m);
 
 /** الأصلي هو الملف قبل الدمج، حتى لو كان المفتوح الآن هو المدمج. */
 export function MergeTab() {
@@ -47,14 +51,11 @@ function PickLatest({ original }: { original: OpenedFile }) {
   const { files, read } = useFiles();
   const { run, error, setError } = useOpenFile();
   const input = useRef<HTMLInputElement>(null);
-  const tv = !!original.source.tv;
-  const usable = files.filter((f) => f.tv === tv && f.name !== original.source.name).slice(0, 6);
+  const usable = files.filter((f) => f.name !== original.source.name).slice(0, 6);
   return (
     <Card title="افتح الملف الجديد بجانب الأصلي">
       <p className="mb-1">الأصلي: <Ltr className="font-medium break-all">{original.source.name}</Ltr></p>
-      <p className="mb-4 max-w-[70ch] text-muted">{tv
-        ? 'ابحث عن القنوات من الشاشة، ثم صدّر ملفها من جديد وافتحه هنا. يُنقل ترتيبك إليه، وتختار ما يبقى من القنوات الجديدة. ملف الشاشة لا يقبل إضافة قنوات من خارجه.'
-        : 'تظهر القنوات والترددات متقابلة، والجديد والناقص والمتغير بألوان مختلفة. بعدها تختار طريقة الدمج.'}</p>
+      <p className="mb-4 max-w-[70ch] text-muted">ملف أحدث من الجهاز نفسه، أو ملف جهاز آخر، ريسيفر أو شاشة. تظهر القنوات والترددات متقابلة بألوان الفروق، ثم تنقل الترتيب وتضيف القنوات الناقصة من أحدهما إلى الآخر.</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => input.current?.click()}>اختيار الملف الجديد</Button>
         <input ref={input} type="file" className="hidden" aria-label="الملف الجديد" accept={ACCEPTED} onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) await run(f.name, await readFile(f), { compare: true }); }} />
@@ -68,11 +69,11 @@ function PickLatest({ original }: { original: OpenedFile }) {
   );
 }
 
-const FileBox = ({ title, file, children }: { title: string; file: OpenedFile; children?: React.ReactNode }) => {
+const FileBox = ({ title, note, file, children }: { title: string; note?: string | false; file: OpenedFile; children?: React.ReactNode }) => {
   const tv = file.db.channels.filter((c) => c.kind === 'tv').length;
   return (
     <div className="min-w-0 rounded-lg border bg-surface p-3">
-      <div className="flex items-center justify-between gap-2"><h2 className="font-semibold">{title}</h2>{children}</div>
+      <div className="flex items-center justify-between gap-2"><h2 className="font-semibold">{title}{note && <span className="ms-2 text-[0.8125rem] font-normal text-petrol-ink">{note}</span>}</h2>{children}</div>
       <p className="font-medium wrap-anywhere"><Ltr mono={false}>{file.source.name}</Ltr></p>
       <p className="text-[0.8125rem] text-muted">تلفزيون {num(tv)}، راديو {num(file.db.channels.length - tv)}، ترددات {num(file.db.transponders.length)}. <bdi>{file.source.label}</bdi></p>
     </div>
@@ -80,23 +81,30 @@ const FileBox = ({ title, file, children }: { title: string; file: OpenedFile; c
 };
 
 function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFile }) {
-  const { db, source, commit, select, setTab, setLatest, openPair, satScope, past, target, setTarget } = useStudio();
+  const { db, source, commit, select, setTab, setLatest, openPair, pairMode, satScope, past, target, setTarget } = useStudio();
   const customDevices = useApp((s) => s.devices);
   const followed = useFollowed();
   const { run, error } = useOpenFile();
   const mine = original.db;
-  const tv = !!original.source.tv;
+  // الناتج يُكتب في «الجديد» كلما كان أحد الملفين لشاشة، والتبديل يعكس الاتجاه
+  const tv = !!latest.source.tv, fixed = tv || !!original.source.tv;
+  const caps = latest.source.tv?.caps;
+  const sameKind = original.source.tv?.format === latest.source.tv?.format;
+  const first: MergeMode = pairMode ?? (fixed ? 'order' : 'add');
   const [mark, setMark] = useMark();
   const [marking, setMarking] = useState(false);
-  const [mode, setMode] = useState<MergeMode | 'custom'>('add');
-  const [base, setBase] = useState<'mine' | 'latest'>('mine');
+  const [mode, setMode] = useState<MergeMode | 'custom'>(first);
+  const [base, setBase] = useState<'mine' | 'latest'>(isNewBase(first) ? 'latest' : 'mine');
   const [view, setView] = useState<View>('channels');
   const [filter, setFilter] = useState<Filter>('diff');
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const [place, setPlace] = useState<'end' | 'category'>('end');
   const [elsewhere, setElsewhere] = useState(true);
-  const [likeMine, setLikeMine] = useState(false);
+  const [likeMine, setLikeMine] = useState(isLikeMine(first));
+  /** likeMine مع إضافة الناقص من الأصلي */
+  const [full, setFull] = useState(first === 'orderadd');
+  const [names, setNames] = useState(sameKind);
   const [flags, setFlags] = useState(true);
   const input = useRef<HTMLInputElement>(null);
 
@@ -107,18 +115,21 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
     return satsInScope(latest.db, satScope === 'auto' ? (nile(mine) && nile(latest.db) ? 'nilesat' : 'all') : satScope);
   }, [mine, latest, satScope, tv]);
   const pair = useMemo(() => comparePair(mine, latest.db, scoped), [mine, latest, scoped]);
-  const [take, setTake] = useState(() => presetFor(pair, 'add'));
+  const [take, setTake] = useState(() => presetFor(pair, first));
   const [seen, setSeen] = useState(pair);
-  if (seen !== pair) { setSeen(pair); setTake(presetFor(pair, 'add')); setMode('add'); setBase('mine'); setLikeMine(false); }
+  const pick = (m: MergeMode) => { setMode(m); setBase(isNewBase(m) ? 'latest' : 'mine'); setLikeMine(isLikeMine(m)); setFull(m === 'orderadd'); setTake(presetFor(pair, m)); };
+  if (seen !== pair) { setSeen(pair); pick(first); setNames(sameKind); }
+  // ما يمكن إضافته من الأصلي إلى ملف الشاشة، وسبب منع الباقي
+  const plan = useMemo(() => (caps ? planAdd(mine, latest.db, caps, [...pair.diff.missing, ...pair.elsewhere]) : null), [caps, mine, latest, pair]);
 
   const devices = useMemo(() => [...followed.devices, ...allDevices(customDevices).filter((d) => !followed.devices.includes(d))], [customDevices, followed]);
-  const device = pickDevice(devices, target, original.source.binary);
+  const device = pickDevice(devices, target, (original.source.binary ?? latest.source.binary));
   const baseFile = base === 'latest' ? latest : original;
   const fits = (f: OpenedFile) => acceptsBinary(device, f.source.binary);
 
   const result = useMemo(() => (tv ? null : mergePair(mine, latest.db, pair, take, {
-    base, place, likeMine, flags, elsewhere: elsewhere && !likeMine, mark: marking && mark.text ? (name) => addMark(name, mark, nameField(baseFile.source)) : undefined,
-  })), [tv, mine, latest, pair, take, base, place, likeMine, flags, elsewhere, marking, mark, baseFile]);
+    base, place, likeMine, flags, elsewhere: elsewhere && (!likeMine || full), mark: marking && mark.text ? (name) => addMark(name, mark, nameField(baseFile.source)) : undefined,
+  })), [tv, mine, latest, pair, take, base, place, likeMine, full, flags, elsewhere, marking, mark, baseFile]);
 
   const rows: (ChannelRow | TpRow)[] = view === 'channels' ? pair.channels : pair.tps;
   const text = useMemo(() => { const a = tpTextOf(mine), b = tpTextOf(latest.db); return { a, b }; }, [mine, latest]);
@@ -132,29 +143,30 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
   const words = normName(q).split(' ').filter(Boolean);
   const list = rows.filter((r) => (filter === 'all' || (filter === 'diff' ? r.state !== 'same' : r.state === filter))
     && (!q.trim() || (words.length > 0 && words.every((w) => normName([side(r, 'mine'), side(r, 'latest')].map((x) => (x ? `${x.main} ${x.sub}` : '')).join(' ')).includes(w)))));
-  // ملف الشاشة: لا يُختار إلا من القنوات الجديدة، والباقي يتبع الملف الجديد
-  const pickable = (r: ChannelRow | TpRow) => r.state !== 'same' && (!tv || (view === 'channels' && r.state === 'new'));
+  // ملف الشاشة: القنوات الجديدة تبقى أو تُحذف، والناقصة تُضاف إن أمكن، والباقي يتبع الملف الجديد
+  const pickable = (r: ChannelRow | TpRow) => r.state !== 'same' && (!plan || (view === 'channels' && (r.state === 'new' || (r.state === 'gone' && plan.donors.has((r.mine as { id: string }).id)))));
   const choices = list.filter(pickable);
   const allOn = choices.length > 0 && choices.every((r) => take.has(r.id));
   const toggle = (ids: string[], on: boolean) => { setTake(toggleRows(pair, take, ids, on)); setMode('custom'); };
   const show = (f: Filter) => { setFilter(f); setLimit(PAGE); };
-  const pick = (m: MergeMode) => { setMode(m); setBase(m === 'base' || m === 'order' ? 'latest' : 'mine'); setLikeMine(m === 'order'); setTake(presetFor(pair, m)); };
   const meaning = (r: ChannelRow | TpRow) => (r.state === 'new' || r.state === 'gone' ? 'يوجد في المدمج' : r.state === 'moved' ? 'خذ التردد الجديد' : view === 'tps' ? 'خذ الترميز الجديد' : 'خذ الاسم الجديد');
 
+  const adding = useMemo(() => new Map([...(plan?.donors ?? [])].filter(([id]) => take.has(`m${id}`))), [plan, take]);
+  const stuck = [...(plan?.blocked ?? [])];
+  const mineOf = new Map(mine.channels.map((x) => [x.id, x]));
   const editedSince = !!source!.merged && past.length > 0 && past.at(-1)?.source !== original.source && !past.at(-1)?.label.startsWith('دمج');
   // هوية الاختيارات الحالية: تتغير بأي تعديل، فيُعرف هل المدمج الحالي مطابق لها
-  const choice = useMemo(() => ({}), [pair, take, base, place, likeMine, flags, elsewhere, marking, mark]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choice = useMemo(() => ({}), [pair, take, base, place, likeMine, full, names, flags, elsewhere, marking, mark]); // eslint-disable-line react-hooks/exhaustive-deps
   const [applied, setApplied] = useState<{ choice: object; at: string } | null>(null);
   const report = useRef<HTMLDivElement>(null);
   useEffect(() => { if (applied) report.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [applied]);
   const merge = () => {
     setApplied({ choice, at: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) });
-    if (tv) {
-      const caps = latest.source.tv!.caps;
+    if (caps) {
       const keep = new Set(pair.channels.filter((r) => r.state === 'new' && take.has(r.id)).map((r) => r.latest!.id));
-      const r = transferOrder(mine, latest.db, { keepNew: keep, place, rename: caps.rename, favs: caps.favs, mark: marking && caps.rename ? (name) => addMark(name, mark, nameField(original.source)) : undefined });
+      const r = transferOrder(mine, latest.db, { keepNew: keep, place, rename: caps.rename && names, favs: caps.favs, flags, add: adding, mark: marking && caps.rename ? (name) => addMark(name, mark, nameField(latest.source)) : undefined });
       // الشاشة تتعرف على ملفها باسمه، فيبقى اسم الجديد
-      commit('نقل ترتيب الأصلي إلى الجديد', { ...r.db, channels: markStates(r.db.channels, pair, mine, latest.db, (x) => x.latest?.id) }, { source: { ...latest.source, merged: { original, latest: latest.source.name } }, baseline: latest.db });
+      commit('نقل ترتيب الأصلي إلى الجديد', { ...r.db, channels: markStates(r.db.channels, pair, mine, latest.db, (x) => x.latest?.id ?? r.added.get(x.mine!.id)) }, { source: { ...latest.source, merged: { original, latest: latest.source.name } }, baseline: latest.db });
       select(new Set());
       return;
     }
@@ -169,14 +181,14 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
   const done = !!source!.merged;
   const current = done && applied?.choice === choice && !editedSince;
   const c = result?.counts;
-  const total = tv ? pair.diff.pairs.length + pair.channels.filter((r) => r.state === 'new' && take.has(r.id)).length : result!.db.channels.length;
+  const total = caps ? pair.diff.pairs.length + adding.size + pair.channels.filter((r) => r.state === 'new' && take.has(r.id)).length : result!.db.channels.length;
 
   return (
     <div className="space-y-4">
       <div className="grid items-center gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <FileBox title="الأصلي" file={original} />
-        <Button variant="ghost" size="sm" className="justify-self-center" onClick={() => openPair(latest, original)}><ArrowLeftRight className="size-4" aria-hidden />تبديل</Button>
-        <FileBox title="الجديد" file={latest}><span className="flex gap-1"><Button size="sm" onClick={() => input.current?.click()}>ملف آخر</Button><Button size="sm" variant="ghost" onClick={() => setLatest(null)}>إغلاق</Button></span></FileBox>
+        <FileBox title="الأصلي" note={fixed && 'يؤخذ منه الترتيب'} file={original} />
+        <Button variant="ghost" size="sm" className="justify-self-center" onClick={() => openPair(latest, original, mode === 'order' || mode === 'orderadd' ? mode : undefined)}><ArrowLeftRight className="size-4" aria-hidden />تبديل</Button>
+        <FileBox title="الجديد" note={fixed && 'يُكتب فيه الناتج'} file={latest}><span className="flex gap-1"><Button size="sm" onClick={() => input.current?.click()}>ملف آخر</Button><Button size="sm" variant="ghost" onClick={() => setLatest(null)}>إغلاق</Button></span></FileBox>
         <input ref={input} type="file" className="hidden" aria-label="ملف جديد آخر" accept={ACCEPTED} onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) await run(f.name, await readFile(f), { compare: true }); }} />
       </div>
       {error && <Notice tone="bad" title={<>تعذّر فتح <bdi>{error.name}</bdi></>}>{error.message}</Notice>}
@@ -192,9 +204,10 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
               {f in DOT && f !== 'same' && <span className={cx('size-2.5 rounded-full', DOT[f as RowState])} aria-hidden />}{l}<span className="font-semibold tabular-nums">{num(n)}</span></button>
           ))}
         </div>
+        <p className="px-4 pt-3">تطابقت <b>{channelsText(pair.diff.pairs.length)}</b>: {([['بالتردد ورقم الخدمة SID', pair.diff.how.tp], ['بالاسم', pair.diff.how.name], ['ببيانات البث', pair.diff.how.service]] as const).filter(([, n]) => n > 0).map(([l, n]) => `${l} ${num(n)}`).join('، ') || 'لا شيء'}.</p>
         <p className="px-4 pt-2 text-[0.8125rem] text-muted">
-          {!byFreq ? 'المقارنة بالاسم فقط، لأن أحد الملفين لا يذكر الترددات. ' : scoped ? `المقارنة على ${latest.db.satellites.filter((s) => scoped.has(s.id)).map((s) => s.name).join('، ') || 'قمر غير موجود في الجديد'}. ` : ''}
-          {tv ? 'علامة الاختيار أمام القناة الجديدة تعني أنها ستبقى في الناتج. الناقص من الجديد لن يظهر فيه.' : 'علامة الاختيار: الجديد أو الناقص يوجد في المدمج، والمتغير يأخذ قيمة الجديد.'}
+          {!byFreq ? 'أحد الملفين لا يذكر الترددات، فالمطابقة بالاسم ثم ببيانات البث. ' : scoped ? `المقارنة على ${latest.db.satellites.filter((s) => scoped.has(s.id)).map((s) => s.name).join('، ') || 'قمر غير موجود في الجديد'}. ` : ''}
+          {tv ? 'علامة الاختيار تعني أن القناة ستكون في الناتج. الناقصة بلا مربع اختيار لا يمكن إضافتها، والسبب بالأسفل.' : 'علامة الاختيار: الجديد أو الناقص يوجد في المدمج، والمتغير يأخذ قيمة الجديد.'}
         </p>
         <div className="mt-2 max-h-[34rem] overflow-auto border-t">
           <table className="w-full table-fixed border-collapse text-[0.8125rem] leading-5">
@@ -231,20 +244,30 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
         </div>
       </Card>
 
-      <Card title={tv ? 'نقل ترتيبك إلى الملف الجديد' : 'طريقة الدمج'}>
+      <Card title="طريقة الدمج">
         <div className="space-y-4">
-          {!tv && <div role="radiogroup" aria-label="طريقة الدمج" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{MODES.map((m) => (
+          {fixed && <p>الناتج يُكتب في نسخة من <bdi className="font-medium wrap-anywhere">{latest.source.name}</bdi>. لكتابته في الملف الآخر اضغط «تبديل» بالأعلى.</p>}
+          <div role="radiogroup" aria-label="طريقة الدمج" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{MODES.filter((m) => !fixed || isLikeMine(m.id)).map((m) => (
             <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} onClick={() => pick(m.id)} className={cx('rounded-lg border p-3 text-start', mode === m.id ? 'border-petrol-ink bg-petrol-soft' : 'bg-surface hover:bg-petrol-soft/50')}><span className="block font-semibold">{m.label}</span><span className="block text-[0.8125rem] text-muted">{m.help}</span></button>
-          ))}</div>}
+          ))}</div>
           {!tv && mode === 'custom' && <Notice tone="petrol">اختيارك اليدوي من الجدول، {likeMine ? 'والترتيب من الأصلي' : `والترتيب والمفضلات من ${base === 'mine' ? 'الأصلي' : 'الجديد'}`}. اختيار أي طريقة أعلاه يلغيه.</Notice>}
+          {tv && (caps!.add
+            ? <Notice tone="petrol" title={`يمكن إضافة ${channelsText(plan!.donors.size)} من الأصلي، والمختار الآن ${num(adding.size)}`}>تُنسخ كل قناة من قناة على التردد نفسه داخل ملف الشاشة. الميزة جديدة ولم تُجرَّب على شاشة فعلية، فابدأ بقناة أو اثنتين.</Notice>
+            : <Notice tone="warn" title="هذه الصيغة تقبل الترتيب فقط">ملف <bdi>{latest.source.tv!.label}</bdi> لا يقبل إضافة قنوات. ابحث عن القنوات الناقصة من الشاشة، ثم صدّر ملفها من جديد.</Notice>)}
+          {caps?.add && stuck.length > 0 && <details><summary className="min-h-8 text-petrol-ink">قنوات لا يمكن إضافتها ({num(stuck.length)})</summary>
+            <p className="mt-1 text-muted">ابحث عنها من الشاشة على تردداتها، ثم صدّر ملفها من جديد.</p>
+            {(Object.keys(ADD_BLOCK) as AddBlock[]).map((why) => ({ why, list: stuck.filter(([, w]) => w === why) })).filter((x) => x.list.length).map(({ why, list: l }) => (
+              <div key={why} className="mt-2"><p className="font-medium">{ADD_BLOCK[why]} ({num(l.length)})</p><ul className="max-h-48 overflow-auto text-[0.8125rem]">{l.slice(0, 300).map(([id]) => <li key={id} className="flex gap-2"><bdi className="min-w-0 truncate">{mineOf.get(id)?.name}</bdi><Ltr className="text-muted">{text.a(mineOf.get(id)?.tpId)}</Ltr></li>)}</ul></div>
+            ))}</details>}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <Field label={likeMine ? 'مكان القنوات غير الموجودة في الأصلي' : 'مكان القنوات المضافة'}><select className="field" value={place} onChange={(e) => setPlace(e.target.value as 'end' | 'category')}><option value="end">في نهاية القائمة</option><option value="category">بجوار قنوات فئتها</option></select></Field>
             {!tv && <Field label="الجهاز المستهدف"><select className="field" value={device.id} onChange={(e) => setTarget(e.target.value)}>{devices.map((d) => <option key={d.id} value={d.id}>{deviceLabel(d)}</option>)}</select></Field>}
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-1">
-            {(!tv || latest.source.tv!.caps.rename) && <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="size-4 accent-petrol-ink" checked={marking} onChange={(e) => setMarking(e.target.checked)} />تمييز القنوات الجديدة برمز {marking && <bdi className="font-semibold">{mark.text}</bdi>}</label>}
+            {(!caps || caps.rename) && <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="size-4 accent-petrol-ink" checked={marking} onChange={(e) => setMarking(e.target.checked)} />تمييز القنوات الجديدة برمز {marking && <bdi className="font-semibold">{mark.text}</bdi>}</label>}
+            {caps?.rename && <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="size-4 accent-petrol-ink" checked={names} onChange={(e) => setNames(e.target.checked)} />استخدام أسماء القنوات من الأصلي</label>}
             {likeMine && <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="size-4 accent-petrol-ink" checked={flags} onChange={(e) => setFlags(e.target.checked)} />نقل المفضلة والقفل والتخطي من الأصلي</label>}
-            {base === 'latest' && !likeMine && pair.elsewhere.length > 0 && <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="size-4 accent-petrol-ink" checked={elsewhere} onChange={(e) => setElsewhere(e.target.checked)} />إضافة قنوات الأصلي على الأقمار الأخرى ({num(pair.elsewhere.length)})</label>}
+            {!tv && base === 'latest' && (!likeMine || full) && pair.elsewhere.length > 0 && <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="size-4 accent-petrol-ink" checked={elsewhere} onChange={(e) => setElsewhere(e.target.checked)} />إضافة قنوات الأصلي على الأقمار الأخرى ({num(pair.elsewhere.length)})</label>}
           </div>
           {marking && <MarkPicker mark={mark} onChange={setMark} names={pair.channels.filter((r) => r.state === 'new' && take.has(r.id)).map((r) => r.latest!.name)} />}
           {!tv && !fits(baseFile) && <Notice tone="warn">{fits(base === 'mine' ? latest : original) ? `صيغة ${device.model} تطابق الملف ${base === 'mine' ? 'الجديد' : 'الأصلي'}، وسيُكتب المدمج بها عند التصدير.` : `صيغة الملفين لا تطابق ${device.model}. سيطلب التصدير ملف قنوات مستخرجًا من هذا الجهاز ليُكتب المدمج بصيغته.`}</Notice>}
@@ -252,7 +275,7 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
             {current
               ? <Button disabled className="border-good! text-good! opacity-100!"><Check className="size-4" aria-hidden />تم الدمج</Button>
-              : <Button variant="primary" disabled={!total || (marking && !mark.text)} onClick={merge}>{tv ? 'إنشاء الملف بترتيبي' : done ? 'دمج من جديد' : 'إنشاء الملف المدمج'}</Button>}
+              : <Button variant="primary" disabled={!total || (marking && !mark.text)} onClick={merge}>{fixed && !done ? 'إنشاء الملف بترتيب الأصلي' : done ? 'دمج من جديد' : 'إنشاء الملف المدمج'}</Button>}
             <p aria-live="polite">الناتج: <b className="tabular-nums">{channelsText(total)}</b>{c && likeMine && <span className="text-muted">، منها {num(new Set(pair.diff.pairs.map((p) => p.mine.id)).size)} بترتيب الأصلي</span>}{c && !likeMine && <span className="text-muted">، أُضيف {num(c.added)}، حُذف {num(c.removed)}، تغيّر تردد {num(c.retuned)}{c.renamed > 0 && `، تغيّر اسم ${num(c.renamed)}`}</span>}</p>
           </div>
           {done && <div ref={report} role="status" key={applied?.at} className="scroll-mb-4 motion-safe:animate-[pop_.35s_ease-out]"><Notice tone="good" title={current ? `تم الدمج الساعة ${applied!.at}` : 'الملف المدمج الحالي'}>

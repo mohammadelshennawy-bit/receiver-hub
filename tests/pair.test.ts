@@ -11,7 +11,7 @@ import { comparePair, mergePair, presetFor, toggleRows, type MergeMode, type Row
 import { emptyDb, newChannel, type ChannelDb } from '../src/core/schema';
 import { demoFile, demoNewerFile } from '../src/data/demo';
 import { BUILTIN_BINARY, BUILTIN_DEVICES } from '../src/profiles/registry';
-import { pairProblem, toSource, useStudio } from '../src/store/studio';
+import { toSource, useStudio } from '../src/store/studio';
 
 const make = (tps: [string, number, number?][], chans: [string, string, number, number?][]): ChannelDb => ({
   ...emptyDb(), satellites: [{ id: 's', name: 'Nilesat', position: -7 }],
@@ -160,10 +160,18 @@ describe('جلسة الملفين', () => {
     expect(s().source!.name).toBe('مدمج.bin');
     expect(s().latest).toBe(b);
   });
-  it('لا يُقارن ريسيفر بشاشة', () => {
-    const tv = { ...a.source, tv: { format: 'lg-tll', label: 'LG' } } as unknown as typeof a.source;
-    expect(pairProblem(a.source, tv)).toContain('لشاشة');
-    expect(pairProblem(a.source, b.source)).toBeNull();
+  it('ملف شاشة إلى ريسيفر: يُكتب بصيغة الريسيفر ويجتاز الفحص', () => {
+    const box = importFile('box.bin', demoFile(), BUILTIN_BINARY);
+    const t = box.db.transponders.find((x) => box.db.channels.some((c) => c.tpId === x.id && c.kind === 'tv'))!;
+    const tv: ChannelDb = { ...emptyDb(), satellites: [{ ...box.db.satellites.find((s) => s.id === t.satId)!, id: 'tv' }], transponders: [{ ...t, id: 'x', satId: 'tv', raw: undefined }],
+      channels: [...box.db.channels.filter((c) => c.tpId === t.id && c.kind === 'tv').reverse().map((c, i) => newChannel({ id: `v${i}`, name: c.name, tpId: 'x', sid: c.sid })), newChannel({ id: 'v', name: 'From TV', tpId: 'x', sid: 60000 })] };
+    const p = comparePair(tv, box.db, null);
+    const { db } = mergePair(tv, box.db, p, presetFor(p, 'orderadd'), { base: 'latest', likeMine: true, place: 'end' });
+    expect(db.channels.slice(0, tv.channels.length).map((c) => c.sid)).toEqual(tv.channels.map((c) => c.sid));
+    const id = { chipset: '1506T', flashMB: 4, hardwareId: 'x' };
+    const g = runSafetyGate({ db, device: BUILTIN_DEVICES.find((d) => d.id === 'scope-s-turbo')!, target: id, origin: id, reference: { name: 'r', bytes: box.binary!.template, profile: box.binary!.profile } });
+    expect(g.checks.filter((c) => c.severity === 'block')).toEqual([]);
+    expect(g.checks.some((c) => c.id === 'pids')).toBe(true);
   });
   it('المدمج يحمل حالة كل قناة، وتبقى بعد حفظ نسخة العمل وفتحها', () => {
     const marks = (db: ChannelDb) => Object.fromEntries(db.channels.map((c) => [c.name, c.diff?.state]));

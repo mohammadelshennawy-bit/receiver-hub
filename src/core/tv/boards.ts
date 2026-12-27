@@ -1,8 +1,8 @@
 import type { Database } from 'sql.js';
 import { checksum } from '../checksum';
 import { emptyDb, newId, type Channel, type ChannelDb, type Polarization } from '../schema';
-import { openDb, rowsOf } from './samsung';
-import { codecOfService, kindOfService, renumber, type Ref, type Slot, type TvParsed } from './types';
+import { cloneRow, openDb, rowsOf } from './samsung';
+import { codecOfService, kindOfService, nextNumbers, renumber, type Inserted, type NewRecord, type Ref, type Slot, type TvParsed } from './types';
 
 /** شاشات Hisense وToshiba (VIDAA) وTCL. كلها قواعد SQLite، وتختلف في الجداول وطريقة الترقيم. */
 
@@ -85,7 +85,33 @@ export function parseServicelist(data: Uint8Array): TvParsed {
     });
     db.channels = bothKinds(list);
     return { format: 'hisense-servicelist', brand: 'Hisense / Toshiba', label: `servicelist.db ${v === V17 ? 2017 : 2021} (Toshiba / Hisense)`, db, sampleTested: true, perSat: real.length > 1,
-      caps: { rename: true, remove: 'delete', lock: true, skip: true, favs: favs.every(Boolean) ? 4 : 0 }, notes: real.length > 1 ? ['لكل قمر في هذه الشاشة قائمة ترقيم مستقلة، فرتّب كل قمر وحده.'] : [] };
+      caps: { rename: true, remove: 'delete', lock: true, skip: true, favs: favs.every(Boolean) ? 4 : 0, ...(v === V17 && { add: { pids: false } }) }, notes: real.length > 1 ? ['لكل قمر في هذه الشاشة قائمة ترقيم مستقلة، فرتّب كل قمر وحده.'] : [] };
+  } finally { d.close(); }
+}
+/** نسخة 2017 فقط: نسخة 2021 تخزن جدول PMT كاملًا لكل قناة، ولا يمكن استنتاجه. */
+export function insertServicelist(data: Uint8Array, list: NewRecord[]): Inserted {
+  const d = openDb(data);
+  try {
+    const { v, all, rows } = readServicelist(d);
+    if (v !== V17) throw new Error('هذه النسخة من servicelist.db لا تقبل إضافة قنوات.');
+    const next = new Map([...new Set(rows.map((r) => r.list))].map((l) => [l, nextNumbers(rows.filter((r) => r.list === l).map((r) => ({ ref: r.ref, kind: r.kind, number: r.num })))]));
+    const byRef = new Map(rows.map((r) => [r.ref, r]));
+    let id = N(rowsOf(d, 'select max(Pid) n from Service')[0].n);
+    d.run('begin');
+    const refs = list.map((r) => {
+      const donor = byRef.get(Number(r.donor));
+      if (!donor) throw new Error('السجل المطلوب نسخه غير موجود في الملف.');
+      const ref = ++id, num = next.get(donor.list)!(r.kind);
+      const favs = Object.fromEntries(v.favs.map((f) => [f, 0]));
+      cloneRow(d, 'Service', 'Pid=?', [donor.ref], { Pid: ref, Uuid: `ch${crypto.randomUUID()}`, Encrypted: r.scrambled ? 1 : 0, Visible: 1, Selectable: 1, [v.svcLock]: 0, ...favs });
+      cloneRow(d, v.dvb, 'ServiceId=?', [donor.ref], { ServiceId: ref, Sid: r.sid });
+      for (const l of all ? [donor.list, all] : [donor.list]) if (l === donor.list || rowsOf(d, `select 1 from ${v.items} where ${v.list}=${l} and ServiceId=${donor.ref}`).length)
+        cloneRow(d, v.items, `${v.list}=? and ServiceId=?`, [l, donor.ref], { ServiceId: ref, [v.num]: num, [v.lock]: 0, [v.sel]: -1, [v.vis]: -1 }, ['Id']);
+      return ref;
+    });
+    d.run('commit');
+    d.run('reindex');
+    return { data: d.export(), refs };
   } finally { d.close(); }
 }
 export function writeServicelist(data: Uint8Array, db: ChannelDb): Uint8Array {
@@ -240,7 +266,7 @@ export function parseTcl(data: Uint8Array): TvParsed {
       const satId = t.sat(String(r.sat), s?.name || `Sat ${N(r.sat)}`, s?.pos ?? 0);
       return { ...base, id: newId('c'), ref: N(r.ref), kind: kindOfService(N(r.type))!, name: nameText(r.name), tpId: r.freq == null ? null : t.tp(String(r.mux), satId, Math.round(N(r.freq) / 1000), N(r.pol) === 0 ? 'H' : 'V', N(r.sr)), sid: N(r.sid), tsid: N(r.tsid), onid: N(r.onid), vpid: N(r.vpid), pcr: N(r.pcr), pmt: N(r.pmt), scrambled: !!N(r.enc), codec: codecOfService(N(r.type)), lock: !!N(r.lk), skip: !!N(r.skip), favs: N(r.fav) ? 1 : 0 };
     }));
-    return { format: 'tcl-tar', brand: 'TCL', label: 'TCL (.tar)', db, sampleTested: true, caps: { rename: true, remove: 'delete', lock: true, skip: true, favs: 1 }, notes: [] };
+    return { format: 'tcl-tar', brand: 'TCL', label: 'TCL (.tar)', db, sampleTested: true, caps: { rename: true, remove: 'delete', lock: true, skip: true, favs: 1, add: { pids: true } }, notes: [] };
   } finally { d.close(); }
 }
 export function writeTcl(data: Uint8Array, db: ChannelDb): Uint8Array {
@@ -270,7 +296,30 @@ export function writeTcl(data: Uint8Array, db: ChannelDb): Uint8Array {
     }
   });
   if (next.length === files[dtv].length && next.every((b, i) => b === files[dtv][i])) return data.slice();
+  return packTcl(data, files, dtv, crc, next);
+}
+function packTcl(data: Uint8Array, files: Record<string, Uint8Array>, dtv: string, crc: string | undefined, next: Uint8Array) {
   const out: Record<string, Uint8Array> = { [dtv]: next };
   if (crc) { const c = files[crc].slice(); const x = tclCrc(next); c[2] = x & 255; c[3] = x >> 8; out[crc] = c; }
   return patchTar(data, out);
+}
+export function insertTcl(data: Uint8Array, list: NewRecord[]): Inserted {
+  const { files, dtv, crc } = openTcl(data);
+  const refs: Ref[] = [];
+  const db = edit(files[dtv], (d, run) => {
+    const rows = tclRows(d);
+    const next = nextNumbers(rows.map((r) => ({ ref: N(r.ref), kind: kindOfService(N(r.type))!, number: N(r.num) })));
+    let id = N(rowsOf(d, 'select max(u32Index) n from ProgramInfoTbl')[0].n);
+    const audio = hasTable(d, 'AudioInfoTbl');
+    for (const r of list) {
+      const donor = Number(r.donor), ref = ++id;
+      cloneRow(d, 'PrograminfoTbl', 'u32Index=?', [donor], { u32Index: ref, ServiceID: r.sid, ProgNum: next(r.kind), VideoPID: r.vpid || 0x1fff, PCRPID: r.pcr || r.vpid || r.apid, PmtPID: r.pmt || 0x1fff, EditFlag: 2, CurrentAudioIndex: 255, CurSubtitleIndex: 65535, PmtVersion: 255 });
+      cloneRow(d, 'AtrributeTbl', 'u32Index=?', [donor], { u32Index: ref, IsScramble: r.scrambled ? 1 : 0, IsSkipped: 0, IsLock: 0, IsFavor: 0, IsRename: 1, FavChannelNo: 65535 });
+      const track = audio && r.apid ? rowsOf(d, `select AudioIndex i from AudioInfoTbl where u32Index=${donor} order by AudioIndex limit 1`)[0] : undefined;
+      if (track) cloneRow(d, 'AudioInfoTbl', 'u32Index=? and AudioIndex=?', [donor, N(track.i)], { u32Index: ref, AudioIndex: 0, AudioPid: r.apid });
+      refs.push(ref);
+    }
+    run('pragma user_version');
+  });
+  return { data: packTcl(data, files, dtv, crc, db), refs };
 }

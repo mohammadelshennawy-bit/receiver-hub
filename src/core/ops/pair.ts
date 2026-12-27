@@ -49,11 +49,11 @@ export function comparePair(mine: ChannelDb, latest: ChannelDb, only: Set<string
   return { diff, channels: byState(channels), tps: byState(tps), elsewhere: [...all.missing, ...all.elsewhere].filter((c) => !listed.has(c.id)) };
 }
 
-/** order: قنوات الجديد كما هي، بترتيب الأصلي */
-export type MergeMode = 'add' | 'sync' | 'retune' | 'base' | 'order';
+/** order: قنوات الجديد كما هي، بترتيب الأصلي. orderadd: ومعها ما ينقصها من الأصلي */
+export type MergeMode = 'add' | 'sync' | 'retune' | 'base' | 'order' | 'orderadd';
 /** الصفوف المحددة لكل طريقة دمج جاهزة */
 export function presetFor(pair: Pair, mode: MergeMode): Set<string> {
-  const on: Record<RowState, boolean> = { new: mode !== 'retune', gone: mode !== 'sync' && mode !== 'order', moved: true, changed: mode === 'base' || mode === 'order', same: false };
+  const on: Record<RowState, boolean> = { new: mode !== 'retune', gone: mode !== 'sync' && mode !== 'order', moved: true, changed: mode === 'base' || mode === 'order' || mode === 'orderadd', same: false };
   return new Set([
     ...pair.channels.filter((r) => on[r.state]).map((r) => r.id),
     ...pair.tps.filter((r) => on[r.state] || r.state === 'changed').map((r) => r.id),

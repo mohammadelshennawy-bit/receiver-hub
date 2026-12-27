@@ -15,6 +15,7 @@ import type { ChannelDb } from '../../core/schema';
 import { Button, Card, Empty, Field, Ltr, Modal, Notice, PageHead, StatusBadge, cx } from '../components/ui';
 import { parseBinary } from '../../core/binary/engine';
 import { FolderFiles } from '../components/Folder';
+import { ConvertCard } from '../components/ConvertCard';
 import { ExportFormats } from '../components/ExportFormats';
 import { cairoDay, fileStamp, num, readFile } from '../util';
 
@@ -98,13 +99,14 @@ function TvGate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; b
       <PageHead title="بوابة التصدير">يُكتب التعديل داخل نسخة من ملف شاشتك نفسه، ثم يُعاد قراءة الناتج ومقارنته بقائمتك قبل إتاحة التحميل.</PageHead>
       <div className="grid items-start grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="min-w-0 space-y-5">
-          <Card title="ملف الشاشة"><p><Ltr className="break-all">{source.name}</Ltr></p><p className="text-muted"><bdi>{tv.label}</bdi>{tv.model && <>، موديل <Ltr>{tv.model}</Ltr></>}</p><p className="mt-2">حمّل الناتج على الشاشة التي صدّرت هذا الملف فقط. ملفات الشاشات لا تُنقل بين الموديلات.</p></Card>
+          <Card title="ملف الشاشة"><p><Ltr className="break-all">{source.name}</Ltr></p><p className="text-muted"><bdi>{tv.label}</bdi>{tv.model && <>، موديل <Ltr>{tv.model}</Ltr></>}</p><p className="mt-2">حمّل الناتج على الشاشة التي صدّرت هذا الملف فقط. لشاشة أو ريسيفر آخر استخدم «تصدير بصيغة جهاز آخر».</p></Card>
           {res ? <Checks checks={res.checks} /> : <Card><p className="text-muted">يجري الفحص…</p></Card>}
           {guide && <Card title="إعدادات مطلوبة في الشاشة">
             <p className="mb-3 text-muted">بدونها قد ترفض الشاشة الملف أو تعيد ترتيبه. علّم على كل إعداد بعد التأكد منه.</p>
             <ul className="space-y-2">{guide.settings.map((x) => <li key={x.do}><label className="flex items-start gap-2"><input type="checkbox" className="mt-1.5 size-4 shrink-0 accent-petrol-ink" checked={done.has(x.do)} onChange={() => setDone((s) => { const n = new Set(s); if (!n.delete(x.do)) n.add(x.do); return n; })} /><span><span className="font-medium">{x.do}</span><span className="block text-muted">{x.why}</span></span></label></li>)}</ul>
             {guide.note && <p className="mt-3">{guide.note}</p>}
           </Card>}
+          <ConvertCard db={db} source={source} />
           {guide && <Card title="إعادة الملف إلى الشاشة"><ol className="list-inside list-decimal space-y-1">{guide.load.map((x) => <li key={x}>{x}</li>)}</ol></Card>}
         </div>
         <div className="space-y-5 xl:sticky xl:top-6">
@@ -236,6 +238,7 @@ function Gate({ db, source, baseline }: { db: ChannelDb; source: SourceFile; bas
             {refError && <div className="mt-4"><Notice tone="bad" title="تعذّر قبول الملف المرجعي">{refError}</Notice></div>}
           </Card>
           <Checks checks={gate.checks} />
+          <ConvertCard db={db} source={source} />
         </div>
 
         <div className="space-y-5 xl:sticky xl:top-6">
