@@ -119,6 +119,7 @@
   :focus-visible { outline: 2px solid var(--c-petrol-ink); outline-offset: 2px; }
   h1, h2, h3 { text-wrap: balance; }
 }
+@keyframes pop { from { opacity: 0; transform: translateY(-6px); } }
 @layer components {
   .field { @apply w-full min-w-0 rounded-md border border-line bg-surface px-2.5 py-1.5 text-ink placeholder:text-muted; }
   .th { @apply px-3 py-2 text-start text-[0.8125rem] font-medium text-muted whitespace-nowrap; }

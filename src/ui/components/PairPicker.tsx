@@ -3,6 +3,7 @@ import { ArrowLeftRight, FileUp } from 'lucide-react';
 import { ACCEPTED } from '../../core/formats/import';
 import { demoFile, DEMO_FILE_NAME, demoNewerFile } from '../../data/demo';
 import { useFiles } from '../../store/files';
+import { useFolder } from '../../store/folder';
 import { pairProblem, useStudio } from '../../store/studio';
 import { useOpenFile } from '../useOpenFile';
 import { fmtDate, readFile } from '../util';
@@ -12,6 +13,7 @@ export interface PickedFile { name: string; bytes: Uint8Array }
 
 function Slot({ title, hint, value, onPick, onDropMany }: { title: string; hint: string; value: PickedFile | null; onPick: (f: PickedFile) => void; onDropMany: (f: File[]) => void }) {
   const { files, read } = useFiles();
+  const folder = useFolder();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [lost, setLost] = useState(false);
@@ -24,9 +26,11 @@ function Slot({ title, hint, value, onPick, onDropMany }: { title: string; hint:
       {value ? <p className="font-medium wrap-anywhere"><Ltr mono={false}>{value.name}</Ltr></p> : <p className="max-w-[36ch] text-muted">{hint}</p>}
       <Button onClick={() => input.current?.click()}><FileUp className="size-4" aria-hidden />{value ? 'تغيير الملف' : 'اختيار ملف'}</Button>
       <input ref={input} type="file" multiple className="hidden" aria-label={title} accept={ACCEPTED} onChange={(e) => { void take([...(e.target.files ?? [])]); e.target.value = ''; }} />
+      {folder.files.length > 0 && <select aria-label={`${title}: ملف من مجلد العمل`} className="field max-w-72" value="" onChange={async (e) => { const f = folder.files.find((x) => x.path === e.target.value); const bytes = f && await folder.read(f.path); if (f && bytes) { setLost(false); onPick({ name: f.name, bytes }); } else setLost(true); }}>
+        <option value="">من مجلد {folder.name}</option>{folder.files.map((f) => <option key={f.path} value={f.path}>{f.path}</option>)}</select>}
       {files.length > 0 && <select aria-label={`${title}: ملف فتحته من قبل`} className="field max-w-72" value="" onChange={async (e) => { const f = files.find((x) => x.id === e.target.value); const bytes = f && await read(f.id); if (f && bytes) { setLost(false); onPick({ name: f.name, bytes }); } else setLost(true); }}>
         <option value="">أو ملف فتحته من قبل</option>{files.map((f) => <option key={f.id} value={f.id}>{f.name} ({fmtDate(f.savedAt)})</option>)}</select>}
-      {lost && <p className="text-bad">لم يعد الملف محفوظًا في المتصفح. اختره من جهازك.</p>}
+      {lost && <p className="text-bad">لم يعد الملف موجودًا. اختره من جهازك.</p>}
     </section>
   );
 }

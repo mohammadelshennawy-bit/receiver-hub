@@ -71,6 +71,19 @@ export function toggleRows(pair: Pair, take: Set<string>, ids: string[], on: boo
   return next;
 }
 
+/** يضع على كل قناة في الناتج حالتها في المقارنة. ‎`idOf`‎: معرّف قناة الصف داخل الناتج. */
+export function markStates(channels: Channel[], pair: Pair, mine: ChannelDb, latest: ChannelDb, idOf: (r: ChannelRow) => string | undefined): Channel[] {
+  const a = tpTextOf(mine), b = tpTextOf(latest);
+  const marks = new Map<string, Channel['diff']>();
+  for (const r of pair.channels) {
+    const id = idOf(r);
+    if (!id || r.state === 'same') continue;
+    const note = r.state === 'moved' ? `الأصلي ${a(r.mine!.tpId)}، الجديد ${b(r.latest!.tpId)}` : r.state === 'changed' ? `الأصلي «${r.mine!.name.trim()}»، الجديد «${r.latest!.name.trim()}»` : undefined;
+    marks.set(id, { state: r.state, note });
+  }
+  return channels.map((c) => (marks.has(c.id) || c.diff ? { ...c, diff: marks.get(c.id) } : c));
+}
+
 export interface PairMergeOptions {
   /** الملف الذي يحدد القنوات والمفضلات، والترتيب ما لم يُطلب غيره */
   base: 'mine' | 'latest';
@@ -116,8 +129,8 @@ export function mergePair(mine: ChannelDb, latest: ChannelDb, pair: Pair, take: 
   if (flip && o.likeMine) {
     // نظير كل قناة في الأصلي: المشتركة بالمطابقة، والمضافة منه بترتيب إضافتها
     const twin = new Map(diff.pairs.map((p) => [p.latest.id, p.mine]));
-    const added = incoming.filter((c) => channelIds.has(c.id));
-    [...r.addedIds].forEach((id, i) => twin.set(id, added[i]));
+    const own = incoming.filter((c) => channelIds.has(c.id));
+    [...r.addedIds].forEach((id, i) => twin.set(id, own[i]));
     channels = orderLike(mine, { ...r.db, channels }, twin, o.place, !!o.flags);
   }
 
@@ -125,6 +138,11 @@ export function mergePair(mine: ChannelDb, latest: ChannelDb, pair: Pair, take: 
   const goneTps = flip ? ids(tpRows('new', false).map((x) => x.latest)) : ids(tpRows('gone', false).map((x) => x.mine));
   const rate = new Map(tpRows('changed', !flip).map((x) => (flip ? [x.latest!.id, x.mine!.sr] : [x.mine!.id, x.latest!.sr])));
   const transponders = r.db.transponders.filter((t) => !goneTps.has(t.id) || used.has(t.id)).map((t) => (rate.has(t.id) ? { ...t, sr: rate.get(t.id)! } : t));
+
+  // القنوات المضافة أخذت معرّفات جديدة، بترتيب إضافتها
+  const added = incoming.filter((c) => channelIds.has(c.id));
+  const newIdOf = new Map([...r.addedIds].map((id, i) => [added[i].id, id]));
+  channels = markStates(channels, pair, mine, latest, (x) => (flip ? x.latest?.id ?? newIdOf.get(x.mine!.id) : x.mine?.id ?? newIdOf.get(x.latest!.id)));
 
   const after = new Set(channels.map((c) => c.id));
   return {

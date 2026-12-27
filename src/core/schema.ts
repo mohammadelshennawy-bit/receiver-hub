@@ -63,6 +63,8 @@ export interface Channel {
   raw?: RawRecord;
   /** ملفات الشاشات: رقم السجل الأصلي داخل الملف. لا يُكتب إلا في السجل الذي جاء منه. */
   ref?: number | string;
+  /** في الملف المدمج: حالة القناة في المقارنة التي نتج عنها. للعرض فقط، ولا تُكتب في ملف الجهاز. */
+  diff?: { state: 'new' | 'gone' | 'moved' | 'changed'; note?: string };
 }
 
 export interface ChannelDb {

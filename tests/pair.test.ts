@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { importFile } from '../src/core/formats/import';
+import { parseJson, toJson } from '../src/core/formats/generic';
 import { runSafetyGate } from '../src/core/export/safety';
 import { cleanFileName, describeFile } from '../src/core/ops/filename';
 import { comparePair, mergePair, presetFor, toggleRows, type MergeMode, type RowState } from '../src/core/ops/pair';
@@ -151,5 +152,17 @@ describe('جلسة الملفين', () => {
     const tv = { ...a.source, tv: { format: 'lg-tll', label: 'LG' } } as unknown as typeof a.source;
     expect(pairProblem(a.source, tv)).toContain('لشاشة');
     expect(pairProblem(a.source, b.source)).toBeNull();
+  });
+  it('المدمج يحمل حالة كل قناة، وتبقى بعد حفظ نسخة العمل وفتحها', () => {
+    const marks = (db: ChannelDb) => Object.fromEntries(db.channels.map((c) => [c.name, c.diff?.state]));
+    const want = { Same: undefined, Stay: undefined, Mover: 'moved', Gone: 'gone', Fresh: 'new' };
+    expect(marks(run('add').db)).toEqual({ ...want, 'Old Name': 'changed' });
+    const based = run('base').db;
+    expect(marks(based)).toEqual({ ...want, 'New Name': 'changed' });
+    expect(based.channels.find((c) => c.name === 'Mover')!.diff!.note).toBe('الأصلي 11100 V، الجديد 11500 V');
+    expect(marks(parseJson(toJson(based)))).toEqual(marks(based));
+    // الدمج من جديد فوق ملف سبق دمجه لا يورّث حالات قديمة
+    const again = comparePair(based, based, null);
+    expect(Object.values(marks(mergePair(based, based, again, presetFor(again, 'add'), { base: 'mine', place: 'end' }).db)).filter(Boolean)).toEqual([]);
   });
 });

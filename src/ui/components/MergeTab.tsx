@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Search } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeftRight, Check, Search } from 'lucide-react';
 import { ACCEPTED } from '../../core/formats/import';
 import { comparableByFreq } from '../../core/ops/merge';
-import { comparePair, mergePair, presetFor, toggleRows, tpTextOf, type ChannelRow, type MergeMode, type RowState, type TpRow } from '../../core/ops/pair';
+import { comparePair, markStates, mergePair, presetFor, toggleRows, tpTextOf, type ChannelRow, type MergeMode, type RowState, type TpRow } from '../../core/ops/pair';
 import { describeFile } from '../../core/ops/filename';
 import { addMark } from '../../core/ops/mark';
 import { commonOf, satsInScope } from '../../core/ops/satellites';
@@ -14,17 +14,16 @@ import { allDevices, useApp, useFollowed } from '../../store/app';
 import { useFiles } from '../../store/files';
 import { useStudio, type OpenedFile } from '../../store/studio';
 import { useOpenFile } from '../useOpenFile';
+import { BAR, CHANNEL_STATE, DOT, ROW_TINT } from './diffStyle';
+import { FolderFiles } from './Folder';
 import { MarkPicker, nameField, useMark } from './MarkPicker';
 import { Button, Card, Field, Ltr, Notice, cx } from './ui';
 import { cairoDay, channelsText, fmtDate, num, readFile } from '../util';
 
 type View = 'channels' | 'tps';
 type Filter = RowState | 'diff' | 'all';
-const DOT: Record<RowState, string> = { new: 'bg-good', gone: 'bg-bad', moved: 'bg-warn', changed: 'bg-info', same: '' };
-const ROW: Record<RowState, string> = { new: 'bg-good-soft/60', gone: 'bg-bad-soft/60', moved: 'bg-warn-soft/60', changed: 'bg-info-soft/60', same: '' };
-const BAR: Record<RowState, string> = { new: 'border-s-good', gone: 'border-s-bad', moved: 'border-s-warn', changed: 'border-s-info', same: 'border-s-transparent' };
 const LABEL: Record<View, Record<RowState, string>> = {
-  channels: { new: 'جديدة', gone: 'ناقصة من الجديد', moved: 'تغيّر ترددها', changed: 'اسمها مختلف', same: 'متطابقة' },
+  channels: CHANNEL_STATE,
   tps: { new: 'جديد', gone: 'ناقص من الجديد', moved: '', changed: 'تغيّر ترميزه', same: 'متطابق' },
 };
 const MODES: { id: MergeMode; label: string; help: string }[] = [
@@ -61,6 +60,7 @@ function PickLatest({ original }: { original: OpenedFile }) {
         {original.source.synthetic && <Button onClick={() => void run('DEMO_newer_nilesat.bin', demoNewerFile(), { compare: true, synthetic: true })}>تجربة بملف جديد نموذجي</Button>}
         <a href="#files" className="inline-flex min-h-10 items-center rounded-md border px-4 font-medium hover:bg-petrol-soft">تصفح ملفات القنوات المتاحة</a>
       </div>
+      <div className="mt-5"><FolderFiles action="قارن به" hide={original.source.name} onPick={(f) => void run(f.name, f.bytes, { compare: true })} /></div>
       {usable.length > 0 && <div className="mt-5"><p className="mb-1 font-medium">ملفات فتحتها من قبل</p><ul className="divide-y border-y">{usable.map((f) => <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span className="min-w-0"><Ltr className="break-all">{f.name}</Ltr><span className="block text-[0.8125rem] text-muted">{channelsText(f.channels)}، فُتح {fmtDate(f.savedAt)}</span></span><Button size="sm" onClick={async () => { const b = await read(f.id); if (b) await run(f.name, b, { compare: true }); else setError({ name: f.name, message: 'لم يعد الملف محفوظًا في المتصفح. افتحه من جهازك.' }); }}>قارن به</Button></li>)}</ul></div>}
       {error && <div className="mt-4"><Notice tone="bad" title={<>تعذّر فتح <bdi>{error.name}</bdi></>}>{error.message}</Notice></div>}
     </Card>
@@ -79,7 +79,7 @@ const FileBox = ({ title, file, children }: { title: string; file: OpenedFile; c
 };
 
 function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFile }) {
-  const { source, commit, select, setTab, setLatest, openPair, satScope, past, target, setTarget } = useStudio();
+  const { db, source, commit, select, setTab, setLatest, openPair, satScope, past, target, setTarget } = useStudio();
   const customDevices = useApp((s) => s.devices);
   const followed = useFollowed();
   const { run, error } = useOpenFile();
@@ -142,14 +142,20 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
   const meaning = (r: ChannelRow | TpRow) => (r.state === 'new' || r.state === 'gone' ? 'يوجد في المدمج' : r.state === 'moved' ? 'خذ التردد الجديد' : view === 'tps' ? 'خذ الترميز الجديد' : 'خذ الاسم الجديد');
 
   const editedSince = !!source!.merged && past.length > 0 && past.at(-1)?.source !== original.source && !past.at(-1)?.label.startsWith('دمج');
+  // هوية الاختيارات الحالية: تتغير بأي تعديل، فيُعرف هل المدمج الحالي مطابق لها
+  const choice = useMemo(() => ({}), [pair, take, base, place, likeMine, flags, elsewhere, marking, mark]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [applied, setApplied] = useState<{ choice: object; at: string } | null>(null);
+  const report = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (applied) report.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [applied]);
   const merge = () => {
+    setApplied({ choice, at: new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) });
     if (tv) {
       const caps = latest.source.tv!.caps;
       const keep = new Set(pair.channels.filter((r) => r.state === 'new' && take.has(r.id)).map((r) => r.latest!.id));
       const r = transferOrder(mine, latest.db, { keepNew: keep, place, rename: caps.rename, favs: caps.favs, mark: marking && caps.rename ? (name) => addMark(name, mark, nameField(original.source)) : undefined });
       // الشاشة تتعرف على ملفها باسمه، فيبقى اسم الجديد
-      commit('نقل ترتيب الأصلي إلى الجديد', r.db, { source: { ...latest.source, merged: { original, latest: latest.source.name } }, baseline: latest.db });
-      select(r.newIds);
+      commit('نقل ترتيب الأصلي إلى الجديد', { ...r.db, channels: markStates(r.db.channels, pair, mine, latest.db, (x) => x.latest?.id) }, { source: { ...latest.source, merged: { original, latest: latest.source.name } }, baseline: latest.db });
+      select(new Set());
       return;
     }
     const day = cairoDay(new Date());
@@ -157,10 +163,12 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
       source: { ...baseFile.source, name: `${describeFile(result!.db, { merged: true, day, lang: 'ar' })}.bin`, synthetic: original.source.synthetic || latest.source.synthetic, merged: { original, latest: latest.source.name } },
       baseline: baseFile.db,
     });
-    select(result!.addedIds);
+    // الألوان تميّز الجديدة؛ تحديدها تلقائيًا يعرّضها للحذف بضغطة Delete
+    select(new Set());
   };
   const byFreq = comparableByFreq(mine) && comparableByFreq(latest.db);
   const done = !!source!.merged;
+  const current = done && applied?.choice === choice && !editedSince;
   const c = result?.counts;
   const total = tv ? pair.diff.pairs.length + pair.channels.filter((r) => r.state === 'new' && take.has(r.id)).length : result!.db.channels.length;
 
@@ -173,7 +181,6 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
         <input ref={input} type="file" className="hidden" aria-label="ملف جديد آخر" accept={ACCEPTED} onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) await run(f.name, await readFile(f), { compare: true }); }} />
       </div>
       {error && <Notice tone="bad" title={<>تعذّر فتح <bdi>{error.name}</bdi></>}>{error.message}</Notice>}
-      {done && <Notice tone="good" title="الملف المدمج جاهز"><p className="wrap-anywhere"><bdi>{source!.name}</bdi></p><div className="mt-2 flex flex-wrap gap-2"><a href="#export" className="inline-flex min-h-8 items-center rounded-md bg-coral-fill px-3 text-[0.8125rem] font-medium text-white hover:brightness-110">تصدير المدمج</a><Button size="sm" onClick={() => setTab('channels')}>مراجعة قنواته وترتيبها</Button></div><p className="mt-2 text-[0.8125rem] text-muted">الأصلي والجديد لم يتغيرا. يمكنك الدمج من جديد بطريقة أخرى من نفس المقارنة.</p></Notice>}
 
       <Card pad={false}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3">
@@ -212,7 +219,7 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
                 ) : <span className="text-muted">{view === 'channels' ? 'غير موجودة' : 'غير موجود'}</span>}</td>
               );
               return (
-                <tr key={r.id} data-state={r.state} className={cx('border-b border-line', ROW[r.state])}>
+                <tr key={r.id} data-state={r.state} className={cx('border-b border-line', ROW_TINT[r.state])}>
                   <td className={cx('border-s-4 px-1 py-0.5 text-center', BAR[r.state])}>{pickable(r) && <input type="checkbox" className="size-4 align-middle accent-petrol-ink pointer-coarse:size-5" aria-label={`${meaning(r)}: ${name}`} title={meaning(r)} checked={take.has(r.id)} onChange={(e) => toggle([r.id], e.target.checked)} />}</td>
                   {cell(a)}{cell(b)}
                   <td className="truncate px-2 py-0.5 text-[0.75rem] max-sm:hidden">{LABEL[view][r.state]}</td>
@@ -244,9 +251,17 @@ function Compare({ original, latest }: { original: OpenedFile; latest: OpenedFil
           {!tv && !fits(baseFile) && <Notice tone="warn">{fits(base === 'mine' ? latest : original) ? `صيغة ${device.model} تطابق الملف ${base === 'mine' ? 'الجديد' : 'الأصلي'}، وسيُكتب المدمج بها عند التصدير.` : `صيغة الملفين لا تطابق ${device.model}. سيطلب التصدير ملف قنوات مستخرجًا من هذا الجهاز ليُكتب المدمج بصيغته.`}</Notice>}
           {editedSince && <Notice tone="warn">عدّلت الملف المدمج بعد الدمج. الدمج من جديد يبدأ من الأصلي، ويمكنك التراجع عنه.</Notice>}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
-            <Button variant="primary" disabled={!total || (marking && !mark.text)} onClick={merge}>{tv ? 'إنشاء الملف بترتيبي' : done ? 'دمج من جديد' : 'إنشاء الملف المدمج'}</Button>
+            {current
+              ? <Button disabled className="border-good! text-good! opacity-100!"><Check className="size-4" aria-hidden />تم الدمج</Button>
+              : <Button variant="primary" disabled={!total || (marking && !mark.text)} onClick={merge}>{tv ? 'إنشاء الملف بترتيبي' : done ? 'دمج من جديد' : 'إنشاء الملف المدمج'}</Button>}
             <p aria-live="polite">الناتج: <b className="tabular-nums">{channelsText(total)}</b>{c && likeMine && <span className="text-muted">، منها {num(new Set(pair.diff.pairs.map((p) => p.mine.id)).size)} بترتيب الأصلي</span>}{c && !likeMine && <span className="text-muted">، أُضيف {num(c.added)}، حُذف {num(c.removed)}، تغيّر تردد {num(c.retuned)}{c.renamed > 0 && `، تغيّر اسم ${num(c.renamed)}`}</span>}</p>
           </div>
+          {done && <div ref={report} role="status" key={applied?.at} className="scroll-mb-4 motion-safe:animate-[pop_.35s_ease-out]"><Notice tone="good" title={current ? `تم الدمج الساعة ${applied!.at}` : 'الملف المدمج الحالي'}>
+            <p className="font-medium wrap-anywhere"><bdi>{source!.name}</bdi></p>
+            <p>{channelsText(db!.channels.length)}، {num(db!.transponders.length)} تردد. {current ? 'الخطوة التالية: صدّره للجهاز، أو راجع قنواته أولًا.' : 'غيّرت الاختيارات بعده؟ اضغط «دمج من جديد» لتطبيقها.'}</p>
+            <div className="mt-2 flex flex-wrap gap-2"><a href="#export" className="inline-flex min-h-10 items-center rounded-md bg-coral-fill px-4 font-medium text-white hover:brightness-110">تصدير المدمج</a><Button onClick={() => setTab('channels')}>فتحه في محرر القنوات بالألوان</Button></div>
+            <p className="mt-2 text-[0.8125rem] text-muted">الأصلي والجديد لم يتغيرا.</p>
+          </Notice></div>}
         </div>
       </Card>
     </div>

@@ -9,6 +9,7 @@ import { indexDb, qualityOf, type Channel, type ChannelDb } from '../../core/sch
 import { ARABIC_NAMES } from '../../data/demo';
 import { useRowHeight } from '../../store/look';
 import { useStudio } from '../../store/studio';
+import { BAR, CHANNEL_STATE, DOT, ROW_TINT } from './diffStyle';
 import { MarkCard } from './MarkPicker';
 import { Badge, Button, Card, Empty, Field, Ltr, Modal, cx } from './ui';
 import { channelsText, num } from '../util';
@@ -16,8 +17,8 @@ import { channelsText, num } from '../util';
 const GRID = 'grid grid-cols-[1.75rem_1.75rem_2.75rem_minmax(8rem,1.6fr)_9.5rem_3.5rem_3.5rem_minmax(5.5rem,1fr)_4rem] items-center gap-x-2 max-md:grid-cols-[2rem_2rem_2.75rem_minmax(0,1fr)_7.5rem] max-sm:grid-cols-[1.75rem_1.75rem_2.5rem_minmax(0,1fr)_4.5rem] tiny:grid-cols-[1.5rem_2.25rem_minmax(0,1fr)_4.25rem] tiny:gap-x-1';
 const HIDE = 'max-md:hidden';
 
-interface Filters { q: string; kind: '' | 'tv' | 'radio'; cat: string; enc: '' | 'fta' | 'pay'; quality: string; fav: string; issue: '' | Issue | 'any'; only: boolean }
-const NO_FILTER: Filters = { q: '', kind: '', cat: '', enc: '', quality: '', fav: '', issue: '', only: false };
+interface Filters { q: string; kind: '' | 'tv' | 'radio'; cat: string; enc: '' | 'fta' | 'pay'; quality: string; fav: string; issue: '' | Issue | 'any'; diff: string; only: boolean }
+const NO_FILTER: Filters = { q: '', kind: '', cat: '', enc: '', quality: '', fav: '', issue: '', diff: '', only: false };
 
 function useCategories(db: ChannelDb) {
   return useMemo(() => {
@@ -45,6 +46,11 @@ export function ChannelsTab() {
   const issues = useMemo(() => { const all = findIssues(db); return inScope ? new Map([...all].filter(([id]) => inScope.has(id))) : all; }, [db, inScope]);
   const numbers = useMemo(() => { const n = { tv: 0, radio: 0 }; return new Map(db.channels.map((c) => [c.id, ++n[c.kind]])); }, [db]);
 
+  // الملف المدمج: حالة كل قناة في المقارنة
+  const diffs = useMemo(() => { const n = { new: 0, gone: 0, moved: 0, changed: 0 }; for (const c of db.channels) if (c.diff && (!inScope || inScope.has(c.id))) n[c.diff.state]++; return n; }, [db, inScope]);
+  const states = (Object.keys(diffs) as (keyof typeof diffs)[]).filter((s) => diffs[s]);
+  const merged = db.channels.some((c) => c.diff);
+
   const rows = useMemo(() => {
     const words = normName(f.q).split(' ').filter(Boolean);
     const raw = f.q.trim().toLowerCase();
@@ -54,6 +60,7 @@ export function ChannelsTab() {
       if (f.only && !pinned.has(c.id)) return false;
       if (f.kind && c.kind !== f.kind) return false;
       if (f.cat && cats.get(c.id) !== f.cat) return false;
+      if (f.diff && c.diff?.state !== f.diff) return false;
       if (f.enc && c.scrambled !== (f.enc === 'pay')) return false;
       if (f.quality && qualityOf(c) !== f.quality) return false;
       if (f.fav && !((c.favs >> Number(f.fav)) & 1)) return false;
@@ -161,8 +168,15 @@ export function ChannelsTab() {
           {(selected.size > 0 || f.only) && <Button size="sm" aria-pressed={f.only} className={f.only ? 'bg-petrol-soft! text-petrol-ink!' : ''} onClick={() => { setPinned(selected); setF({ ...f, only: !f.only }); }}>المحدد فقط</Button>}
           {JSON.stringify(f) !== JSON.stringify(NO_FILTER) && <Button size="sm" variant="ghost" onClick={() => setF(NO_FILTER)}>مسح</Button>}
         </div>
+        {(states.length > 0 || f.diff) && (
+          <div role="group" aria-label="ألوان الدمج" className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[0.8125rem] text-muted">ألوان الدمج:</span>
+            {states.map((s) => <button key={s} type="button" aria-pressed={f.diff === s} onClick={() => set('diff', f.diff === s ? '' : s)} className={cx('inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] pointer-coarse:min-h-10', f.diff === s ? 'border-petrol-ink bg-petrol-soft font-medium' : 'bg-surface hover:bg-petrol-soft')}><span className={cx('size-2.5 rounded-full', DOT[s])} aria-hidden />{CHANNEL_STATE[s]}<span className="font-semibold tabular-nums">{num(diffs[s])}</span></button>)}
+            {f.diff && <Button size="sm" variant="ghost" onClick={() => set('diff', '')}>عرض الكل</Button>}
+          </div>
+        )}
         <div className="overflow-hidden rounded-lg border bg-surface">
-          <div className={cx(GRID, 'border-b bg-sunken px-2 py-1 text-[0.8125rem] font-medium text-muted')}>
+          <div className={cx(GRID, merged && 'border-s-4 border-s-transparent', 'border-b bg-sunken px-2 py-1 text-[0.8125rem] font-medium text-muted')}>
             <span className="tiny:hidden" />
             <input type="checkbox" aria-label="تحديد كل الظاهر" className="size-4 justify-self-center accent-petrol-ink" checked={rows.length > 0 && shownSelected === rows.length}
               ref={(el) => { if (el) el.indeterminate = shownSelected > 0 && shownSelected < rows.length; }}
@@ -178,8 +192,8 @@ export function ChannelsTab() {
                 const on = selected.has(c.id);
                 const iss = issues.get(c.id);
                 return (
-                  <div key={c.id} data-row style={{ transform: `translateY(${it.start}px)`, height: ROW }}
-                    className={cx(GRID, 'absolute inset-x-0 top-0 border-b px-2 text-[0.8125rem] leading-5', on ? 'bg-petrol-soft' : 'hover:bg-sunken', drag && (on && selected.has(drag.id) ? true : c.id === drag.id) && 'opacity-40')}>
+                  <div key={c.id} data-row data-diff={c.diff?.state} title={c.diff && `${CHANNEL_STATE[c.diff.state]}${c.diff.note ? `: ${c.diff.note}` : ''}`} style={{ transform: `translateY(${it.start}px)`, height: ROW }}
+                    className={cx(GRID, 'absolute inset-x-0 top-0 border-b px-2 text-[0.8125rem] leading-5', merged && cx('border-s-4', BAR[c.diff?.state ?? 'same']), c.diff ? cx(ROW_TINT[c.diff.state], on && 'ring-1 ring-petrol-ink ring-inset') : on ? 'bg-petrol-soft' : 'hover:bg-sunken', drag && (on && selected.has(drag.id) ? true : c.id === drag.id) && 'opacity-40')}>
                     <button type="button" aria-label={`سحب ${c.name}`} className="grid h-full cursor-grab touch-none tiny:hidden place-items-center text-muted active:cursor-grabbing"
                       onPointerDown={(e) => startDrag(e, c.id)} onPointerMove={moveDrag} onPointerUp={() => endDrag(true)} onPointerCancel={() => endDrag(false)}
                       onKeyDown={(e) => {
@@ -192,7 +206,7 @@ export function ChannelsTab() {
                       ? <NameInput value={c.name} onDone={(n) => { setEditing(null); if (n && n !== c.name) patchChannels(`إعادة تسمية ${c.name}`, new Set([c.id]), { name: n }); }} />
                       : (
                         <button type="button" title={caps?.rename === false ? undefined : 'اضغط لإعادة التسمية'} disabled={caps?.rename === false} onClick={() => setEditing(c.id)} className="flex min-w-0 cursor-text items-center gap-1.5 text-start">
-                          <bdi className="truncate font-medium">{c.name || '(بلا اسم)'}</bdi>
+                          <bdi className="truncate font-medium">{c.name || '(بلا اسم)'}</bdi>{c.diff && <span className="sr-only">، {CHANNEL_STATE[c.diff.state]}</span>}
                           {c.scrambled && <Badge tone="warn">$</Badge>}
                           {c.lock && <Lock className="size-3.5 shrink-0 text-muted" aria-label="مقفلة" />}
                           {c.skip && <EyeOff className="size-3.5 shrink-0 text-muted" aria-label="متخطاة" />}

@@ -3,6 +3,8 @@ import { Download, FolderDown, Gauge, HardDriveDownload, ListVideo, Palette, Rad
 import { useApp } from '../store/app';
 import { useFiles } from '../store/files';
 import { useStudio } from '../store/studio';
+import { useFolder } from '../store/folder';
+import { FolderButton, FolderPrompt, FolderSettings } from './components/Folder';
 import { LookSettings } from './components/LookSettings';
 import { cx } from './components/ui';
 import { Dashboard } from './pages/Dashboard';
@@ -30,6 +32,14 @@ export function App() {
   const fetchUpdates = useApp((s) => s.fetchUpdates);
   const restore = useStudio((s) => s.restore);
   const loadFiles = useFiles((s) => s.load);
+  const loadFolder = useFolder((s) => s.load);
+  const refreshFolder = useFolder((s) => s.refresh);
+  useEffect(() => {
+    const back = () => void refreshFolder();
+    void loadFolder();
+    addEventListener('focus', back);
+    return () => removeEventListener('focus', back);
+  }, [loadFolder, refreshFolder]);
   useEffect(() => {
     const on = () => { setPage(fromHash()); scrollTo(0, 0); };
     addEventListener('hashchange', on);
@@ -39,6 +49,7 @@ export function App() {
     return () => removeEventListener('hashchange', on);
   }, [fetchUpdates, restore, loadFiles]);
   const [look, setLook] = useState(false);
+  const [folder, setFolder] = useState(false);
   const View = PAGES[page].view;
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)]">
@@ -46,7 +57,8 @@ export function App() {
         <div className="flex items-center gap-2.5 px-4 pt-3 lg:py-5">
           <img src="./favicon.svg" alt="" className="size-8 rounded-md ring-1 ring-white/25" />
           <span className="text-lg font-semibold">مركز الريسيفر</span>
-          <button type="button" onClick={() => setLook(true)} className="ms-auto inline-flex min-h-10 items-center gap-2 rounded-md px-3 font-medium text-white/85 hover:bg-white/12 hover:text-white focus-visible:outline-white lg:hidden"><Palette className="size-[1.125rem]" aria-hidden />المظهر</button>
+          <FolderButton compact onClick={() => setFolder(true)} className="ms-auto inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-md px-2 font-medium text-white/85 hover:bg-white/12 hover:text-white focus-visible:outline-white lg:hidden" />
+          <button type="button" onClick={() => setLook(true)} className="not-[button+*]:ms-auto inline-flex min-h-10 items-center gap-2 rounded-md px-3 font-medium text-white/85 hover:bg-white/12 hover:text-white focus-visible:outline-white lg:hidden"><Palette className="size-[1.125rem]" aria-hidden />المظهر</button>
         </div>
         <nav aria-label="الأقسام" className="flex gap-1 overflow-x-auto px-2 py-2 lg:flex-col lg:px-3">
           {(Object.keys(PAGES) as PageId[]).map((id) => {
@@ -59,9 +71,12 @@ export function App() {
             );
           })}
         </nav>
-        <button type="button" onClick={() => setLook(true)} className="mx-3 mt-auto mb-4 flex min-h-10 shrink-0 items-center gap-2.5 rounded-md px-3 font-medium text-white/85 hover:bg-white/12 hover:text-white focus-visible:outline-white max-lg:hidden"><Palette className="size-[1.125rem]" aria-hidden />المظهر والخط</button>
+        <FolderButton onClick={() => setFolder(true)} className="mx-3 mt-auto flex min-h-10 min-w-0 shrink-0 items-center gap-2.5 rounded-md px-3 text-start font-medium text-white/85 hover:bg-white/12 hover:text-white focus-visible:outline-white max-lg:hidden" />
+        <button type="button" onClick={() => setLook(true)} className="mx-3 mb-4 flex min-h-10 shrink-0 items-center gap-2.5 rounded-md px-3 font-medium text-white/85 hover:bg-white/12 hover:text-white focus-visible:outline-white max-lg:hidden"><Palette className="size-[1.125rem]" aria-hidden />المظهر والخط</button>
       </aside>
       <main className="mx-auto w-full max-w-[1500px] min-w-0 p-4 lg:p-6"><View /></main>
+      <FolderPrompt />
+      {folder && <FolderSettings onClose={() => setFolder(false)} />}
       {look && <LookSettings onClose={() => setLook(false)} />}
     </div>
   );

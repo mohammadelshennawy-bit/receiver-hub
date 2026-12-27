@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { FileUp, Redo2, Undo2, X } from 'lucide-react';
+import { FileUp, Redo2, Save, Undo2, X } from 'lucide-react';
 import { ACCEPTED } from '../../core/formats/import';
 import type { TextEncodingName } from '../../core/encoding';
 import { demoFile, DEMO_FILE_NAME, stressFile } from '../../data/demo';
+import { toJson } from '../../core/formats/generic';
+import { useFolder, type Saved } from '../../store/folder';
 import { useFiles } from '../../store/files';
 import { useStudio } from '../../store/studio';
 import { Button, Card, Field, IconButton, Ltr, Modal, Notice, PageHead, Tabs, cx } from '../components/ui';
+import { FolderFiles, SavedNotice } from '../components/Folder';
 import { ChannelsTab } from '../components/ChannelsTab';
 import { PairPicker, type PickedFile } from '../components/PairPicker';
 import { MergeTab } from '../components/MergeTab';
@@ -13,7 +16,7 @@ import { SatSelect } from '../components/SatSelect';
 import { TvSettings } from '../components/TvSettings';
 import { TranspondersTab } from '../components/TranspondersTab';
 import { useOpenFile } from '../useOpenFile';
-import { channelsText, fmtDate, num, readFile } from '../util';
+import { cairoDay, channelsText, fmtDate, num, readFile } from '../util';
 
 const ENCODINGS: [TextEncodingName | '', string][] = [['', 'تلقائي'], ['utf-8', 'UTF-8'], ['utf-16le', 'UTF-16'], ['windows-1256', 'Windows-1256'], ['iso-8859-6', 'ISO-8859-6'], ['latin1', 'Latin-1']];
 
@@ -46,6 +49,7 @@ function SingleImport({ onDone, onPair }: { onDone?: () => void; onPair: (f: Pic
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); void take([...e.dataTransfer.files]); };
   return (
     <div className="space-y-4">
+      <FolderFiles action="فتح" onPick={async (f) => { if (await run(f.name, f.bytes, { encoding: encoding || undefined })) onDone?.(); }} />
       <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}
         className={cx('grid justify-items-center gap-3 rounded-lg border-2 border-dashed px-4 py-10 text-center', over ? 'border-coral bg-petrol-soft' : 'bg-sunken')}>
         <FileUp className="size-9 text-petrol-ink" aria-hidden />
@@ -80,6 +84,14 @@ export function Studio() {
   const { db, source, past, future, undo, redo, close, ready, tab, setTab } = useStudio();
   const [importing, setImporting] = useState(false);
   const [closing, setClosing] = useState(false);
+  const put = useFolder((s) => s.save);
+  const [saved, setSaved] = useState<{ db: typeof db; file: Saved } | null>(null);
+  // نسخة عمل كاملة، بألوان الدمج، يُعاد فتحها هنا. ملف الجهاز يخرج من بوابة التصدير وحدها.
+  const saveCopy = async () => {
+    if (!db || !source) return;
+    const stem = source.name.replace(/\.[^.]+$/, '');
+    setSaved({ db, file: await put(toJson(db), `${stem}${source.merged ? '' : ` ${cairoDay(new Date())}`} نسخة عمل.json`, { mime: 'application/json' }) });
+  };
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -105,17 +117,19 @@ export function Studio() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-72">
-          <h1 className="text-xl font-semibold wrap-anywhere"><bdi dir="ltr">{source.name}</bdi></h1>
+          <h1 className="text-xl font-semibold wrap-anywhere"><bdi>{source.name}</bdi></h1>
           <p className="text-muted"><bdi>{source.label}</bdi>. تلفزيون <Ltr>{num(tv)}</Ltr>، راديو <Ltr>{num(db.channels.length - tv)}</Ltr>، ترددات <Ltr>{num(db.transponders.length)}</Ltr>{source.tv?.model && <>، موديل <Ltr>{source.tv.model}</Ltr></>}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <IconButton label={past.length ? `تراجع عن: ${past.at(-1)!.label}` : 'لا شيء للتراجع عنه'} disabled={!past.length} onClick={undo}><Undo2 className="size-5" /></IconButton>
           <IconButton label={future.length ? `إعادة: ${future[0].label}` : 'لا شيء لإعادته'} disabled={!future.length} onClick={redo}><Redo2 className="size-5" /></IconButton>
+          <Button onClick={() => void saveCopy()} title="نسخة عمل كاملة تعيد فتحها هنا وتكمل التعديل"><Save className="size-4" aria-hidden />حفظ</Button>
           <Button onClick={() => setImporting(true)}>فتح ملف آخر</Button>
           <a href="#export" className="inline-flex min-h-10 items-center rounded-md bg-coral-fill px-4 font-medium text-white hover:brightness-110">معاينة وتصدير</a>
           <IconButton label="إغلاق الملف" onClick={() => setClosing(true)}><X className="size-5" /></IconButton>
         </div>
       </div>
+      {saved && saved.db === db && <div><SavedNotice saved={saved.file} /><p className="mt-1 text-[0.8125rem] text-muted">هذه نسخة عمل تفتحها هنا وتكمل عليها. لملف يُحمَّل على الجهاز استخدم «معاينة وتصدير».</p></div>}
       {source.synthetic && <Notice tone="warn">قائمة نموذجية للتجربة. توزيع القنوات على الترددات توضيحي، فلا تحمّل ملفها على جهاز.</Notice>}
       {source.tv?.notes.map((n) => <Notice key={n} tone="petrol">{n}</Notice>)}
       {source.tv && <TvSettings format={source.tv.format} />}
