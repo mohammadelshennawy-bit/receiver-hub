@@ -1,50 +1,50 @@
 {
- "lastRun": "2026-12-27T07:54:22.000Z",
+ "lastRun": "2026-12-28T08:55:49.567Z",
  "ok": true,
  "added": 27,
- "durationMs": 424731,
+ "durationMs": 531432,
  "sources": [
   {
    "id": "masrawysat-templates",
    "name": "مصراوي سات: أحدث ملفات القنوات",
    "ok": true,
-   "found": 225,
-   "added": 4
+   "found": 230,
+   "added": 5
   },
   {
    "id": "masrawysat-channels",
    "name": "مصراوي سات: أقسام ملفات القنوات",
    "ok": true,
-   "found": 7,
+   "found": 4,
    "added": 4
   },
   {
    "id": "masrawysat-software",
    "name": "مصراوي سات: أقسام السوفت وير",
    "ok": true,
-   "found": 0,
-   "added": 0
+   "found": 3,
+   "added": 3
   },
   {
    "id": "masrawysat-files",
    "name": "مصراوي سات: مكتبة الملفات",
    "ok": true,
-   "found": 99,
-   "added": 0
+   "found": 107,
+   "added": 8
   },
   {
    "id": "masrawysat-receivers",
    "name": "مصراوي سات: موسوعة الريسيفرات",
    "ok": true,
    "found": 24,
-   "added": 18
+   "added": 0
   },
   {
    "id": "tatoufdz",
    "name": "Tatouf Dz",
    "ok": true,
-   "found": 1,
-   "added": 0
+   "found": 8,
+   "added": 7
   },
   {
    "id": "flash-receiver",
@@ -58,7 +58,7 @@
    "name": "مدونة مصراوي سات",
    "ok": true,
    "found": 2,
-   "added": 1
+   "added": 0
   }
  ]
 }
