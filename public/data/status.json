@@ -1,29 +1,29 @@
 {
- "lastRun": "2026-12-30T08:45:08.690Z",
+ "lastRun": "2026-12-31T08:42:04.048Z",
  "ok": true,
- "added": 12,
- "durationMs": 526906,
+ "added": 15,
+ "durationMs": 525849,
  "sources": [
   {
    "id": "masrawysat-templates",
    "name": "مصراوي سات: أحدث ملفات القنوات",
    "ok": true,
-   "found": 236,
-   "added": 4
+   "found": 241,
+   "added": 7
   },
   {
    "id": "masrawysat-channels",
    "name": "مصراوي سات: أقسام ملفات القنوات",
    "ok": true,
-   "found": 0,
-   "added": 0
+   "found": 2,
+   "added": 2
   },
   {
    "id": "masrawysat-software",
    "name": "مصراوي سات: أقسام السوفت وير",
    "ok": true,
-   "found": 8,
-   "added": 8
+   "found": 6,
+   "added": 6
   },
   {
    "id": "masrawysat-files",
